@@ -145,7 +145,37 @@ async def create_order(
 
 @app.get("/api/orders/{order_id}")
 def get_order_receipt(order_id: str, track_id: str):
-    ...
+    all_records = sheet.get_all_records()
+
+    for row in all_records:
+        if (
+            str(row.get("order_id", "")).strip() == order_id.strip()
+            and str(row.get("track_id", "")).strip() == track_id.strip()
+        ):
+            # ซ่อนเบอร์โทรศัพท์ 6 ตัวหน้าเพื่อความเป็นส่วนตัว (เช่น xxx-xxx-1234)
+            phone_str = str(row.get("phone", "")).strip()
+            masked_phone = (
+                f"xxx-xxx-{phone_str[-4:]}" if len(phone_str) >= 4 else phone_str
+            )
+
+            return {
+                "order_id": row["order_id"],
+                "track_id": row["track_id"],
+                "timestamp": row["timestamp"],
+                "student_id": row["student_id"],
+                "full_name": row["full_name"],
+                "phone": masked_phone,
+                "items": json.loads(row["items_json"]),
+                "total_price": row["total_price"],
+                "payment_status": row["payment_status"],
+                "pickup_status": row["pickup_status"],
+            }
+
+    raise HTTPException(
+        status_code=404,
+        detail="ไม่พบข้อมูลคำสั่งซื้อ หรือ Track ID ไม่ถูกต้อง",
+    )
+
 class TrackRequest(BaseModel):
     student_id: str
     phone_last4: str
@@ -153,4 +183,37 @@ class TrackRequest(BaseModel):
 
 @app.post("/api/track")
 def track_order(req: TrackRequest):
-    ...
+    clean_id = req.student_id.strip()
+    clean_last4 = req.phone_last4.strip()
+
+    # ตรวจสอบรูปแบบด้วย Regex (รหัส นศ. 8 หลัก และเลขท้ายเบอร์โทร 4 หลัก)
+    if not re.match(r"^\d{8}$", clean_id) or not re.match(r"^\d{4}$", clean_last4):
+        raise HTTPException(
+            status_code=400,
+            detail="รูปแบบรหัสนักศึกษา (8 หลัก) หรือเลขท้ายเบอร์โทร (4 หลัก) ไม่ถูกต้อง",
+        )
+
+    all_records = sheet.get_all_records()
+    matched_orders = []
+
+    for row in all_records:
+        s_id = str(row.get("student_id", "")).strip()
+        phone = str(row.get("phone", "")).strip()
+
+        if s_id == clean_id and phone.endswith(clean_last4):
+            matched_orders.append({
+                "order_id": row["order_id"],
+                "track_id": row["track_id"],
+                "timestamp": row["timestamp"],
+                "total_price": row["total_price"],
+                "payment_status": row["payment_status"],
+                "pickup_status": row["pickup_status"],
+            })
+
+    if not matched_orders:
+        raise HTTPException(
+            status_code=404,
+            detail="ไม่พบคำสั่งซื้อที่ตรงกับข้อมูลที่ระบุ",
+        )
+
+    return {"orders": matched_orders}
