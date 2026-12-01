@@ -19,3 +19,16 @@ app.add_middleware(
     allow_headers=["*"]
 )
 
+SHEET_ID = "1lTn6BCPtcULrI0zfOEyjNhOt4_xof99CB4jTeuq6wS8"
+CREDENTIALS_FILE = "./credentials.json"
+
+SCOPES = [
+    "https://www.googleapis.com/auth/spreadsheets"
+]
+
+cloudinary.config(
+    cloud_name="j1gcyvgv",
+    api_key="848887598892475",
+    api_secret="dVlGTNPs9-aXcc2rZBw-EyZKpM4",
+    secure=True,
+)
