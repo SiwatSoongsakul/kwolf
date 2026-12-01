@@ -32,3 +32,6 @@ cloudinary.config(
     api_secret="dVlGTNPs9-aXcc2rZBw-EyZKpM4",
     secure=True,
 )
+
+gc = gspread.service_account(filename=CREDENTIALS_FILE)
+sheet = gc.open_by_key(SHEET_ID).worksheet("Order")
