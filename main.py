@@ -35,3 +35,19 @@ cloudinary.config(
 
 gc = gspread.service_account(filename=CREDENTIALS_FILE)
 sheet = gc.open_by_key(SHEET_ID).worksheet("Order")
+
+@app.post("/api/orders")
+async def create_order():
+    ...
+
+@app.get("/api/orders/{order_id}")
+def get_order_receipt(order_id, track_id):
+    ...
+
+class TrackRequest(BaseModel):
+    student_id: str
+    phone_last4: str
+
+@app.post("/api/track")
+def track_order(req: TrackRequest):
+    ...
