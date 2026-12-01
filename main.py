@@ -88,11 +88,18 @@ async def create_order(
     slip = extract_slip(img_bytes)
 
     ref_id = slip["ref_id"] or "NO_QR_DETECTED"
+    ocr_amount = slip["ocr_amount"] if slip["ocr_amount"] is not None else "OCR_FAILED"
     payment_status = "PENDING"
 
     if slip["valid"]:
         if ref_id in existing_refs_cache:
             raise HTTPException(status_code=400, detail="Duplicated Slip")
+        if slip["amount_match"]:
+            payment_status = "VERIFIED"
+        else:
+            # QR จริง แต่ยอดเงินไม่ตรง (เช่น โอนขาด/เกิน หรือ OCR อ่านเพี้ยน) -> ให้แอดมินเช็ก
+            payment_status = "AMOUNT_MISMATCH"
+        
         payment_status = "QR_VERIFIED"
 
     upload_res = cloudinary.uploader.upload(
@@ -120,7 +127,7 @@ async def create_order(
             total_price,       # H: total_price
             slip_url,          # I: slip_url
             ref_id,            # J: slip_ref_id
-            total_price,       # K: ocr_amount
+            ocr_amount,       # K: ocr_amount
             payment_status,    # L: payment_status
             "UNCLAIMED",       # M: pickup_status
         ]
