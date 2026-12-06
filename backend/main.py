@@ -107,6 +107,28 @@ def validate_buyer_info(
 
     return clean_id, clean_phone, clean_email, clean_delivery, clean_address
 
+SHIRT_BASE_PRICE = 359
+SHIPPING_FEE = 50
+SIZE_EXTRA_PRICES = {
+    "XS": 0, "S": 0, "M": 0, "L": 0, "XL": 0, "2XL": 0,
+    "3XL": 20, "4XL": 20, "5XL": 20,
+    "6XL": 50, "7XL": 50, "8XL": 50, "9XL": 50, "10XL": 50,
+}
+
+def calculate_expected_total(items_list: list, delivery_method: str) -> int:
+    subtotal = 0
+    for item in items_list:
+        size = str(item.get("size", "")).strip().upper()
+        qty = int(item.get("qty", 0))
+        if size not in SIZE_EXTRA_PRICES:
+            raise ValueError(f"ไซส์เสื้อไม่ถูกต้อง: {size}")
+        if qty <= 0:
+            raise ValueError("จำนวนเสื้อต้องมากกว่า 0")
+        unit_price = SHIRT_BASE_PRICE + SIZE_EXTRA_PRICES[size]
+        subtotal += unit_price * qty
+
+    shipping = SHIPPING_FEE if delivery_method == "shipping" else 0
+    return subtotal + shipping
 
 @app.post("/api/orders")
 async def create_order(
@@ -143,9 +165,16 @@ async def create_order(
         for item in items_list:
             if not all(k in item for k in ("style", "size", "name", "number", "qty")):
                 raise ValueError("Info must have style, size, name, number, qty")
+        expected_total = calculate_expected_total(items_list, clean_delivery)
     except Exception as e:
         raise HTTPException(
-            status_code=400, detail=f"JSON format invalid: {str(e)}"
+            status_code=400, detail=f"ข้อมูลรายการสินค้าไม่ถูกต้อง: {str(e)}"
+        )
+
+    if total_price != expected_total:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ยอดชำระไม่ตรงกับราคาสินค้าจริง (ยอดที่ถูกต้องคือ {expected_total:,} บาท)",
         )
 
     img_bytes = await slip_file.read()
