@@ -3,6 +3,7 @@ from datetime import datetime
 import json
 import re
 import secrets
+from typing import Optional
 import cloudinary
 import cloudinary.uploader
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -32,17 +33,41 @@ cloudinary.config(
 )
 
 gc = gspread.service_account(filename=CREDENTIALS_FILE)
-sheet = gc.open_by_key(SHEET_ID).worksheet("Order")
+spreadsheet = gc.open_by_key(SHEET_ID)
+sheet = spreadsheet.worksheet("Order")
+
+# เปิดแท็บ Inquiries (ถ้ายังไม่ได้สร้างใน Sheet จะสร้างให้อัตโนมัติ)
+try:
+    inquiry_sheet = spreadsheet.worksheet("Inquiries")
+except gspread.WorksheetNotFound:
+    inquiry_sheet = spreadsheet.add_worksheet(title="Inquiries", rows=1000, cols=10)
+    inquiry_sheet.append_row([
+        "inquiry_id", "timestamp", "sender_name", "contact", "topic", "message", "status"
+    ])
 
 order_lock = asyncio.Lock()
+inquiry_lock = asyncio.Lock()
+
 existing_refs_cache = set(
     ref for ref in sheet.col_values(10)[1:] if ref and ref != "NO_QR_DETECTED"
 )
 current_order_count = len(sheet.col_values(1)[1:])
+current_inquiry_count = len(inquiry_sheet.col_values(1)[1:])
 
-def validate_buyer_info(student_id: str, phone: str) -> tuple[str, str]:
+
+def validate_buyer_info(
+    student_id: str,
+    phone: str,
+    email: str,
+    delivery_method: str,
+    shipping_address: str,
+) -> tuple[str, str, str, str, str]:
     clean_id = student_id.strip()
     clean_phone = re.sub(r"[\s\-]", "", phone.strip())
+    clean_email = email.strip().lower()
+    clean_delivery = delivery_method.strip().lower()
+    clean_address = (shipping_address or "").strip()
+
     if not re.match(r"^\d{8}$", clean_id):
         raise HTTPException(
             status_code=400,
@@ -55,20 +80,54 @@ def validate_buyer_info(student_id: str, phone: str) -> tuple[str, str]:
             detail="เบอร์โทรศัพท์ไม่ถูกต้อง (ต้องเป็นเบอร์มือถือ 10 หลัก ขึ้นต้นด้วย 06, 08 หรือ 09)",
         )
 
-    return clean_id, clean_phone
+    if not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", clean_email):
+        raise HTTPException(
+            status_code=400,
+            detail="รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง",
+        )
+
+    if clean_delivery not in ("pickup", "shipping"):
+        raise HTTPException(
+            status_code=400,
+            detail="วิธีรับสินค้าไม่ถูกต้อง (ต้องเป็น pickup หรือ shipping)",
+        )
+
+    if clean_delivery == "shipping":
+        if len(clean_address) < 10 or clean_address == "-":
+            raise HTTPException(
+                status_code=400,
+                detail="กรุณากรอกที่อยู่สำหรับจัดส่งพัสดุให้ครบถ้วน (อย่างน้อย 10 ตัวอักษร)",
+            )
+    else:
+        clean_address = "-"
+
+    return clean_id, clean_phone, clean_email, clean_delivery, clean_address
+
 
 @app.post("/api/orders")
 async def create_order(
     student_id: str = Form(...),
     full_name: str = Form(...),
     phone: str = Form(...),
+    email: str = Form(...),
+    delivery_method: str = Form("pickup"),
+    shipping_address: str = Form("-"),
     items_json: str = Form(...),
     total_price: int = Form(...),
     slip_file: UploadFile = File(...),
 ):
     global current_order_count
 
-    clean_student_id, clean_phone = validate_buyer_info(student_id, phone)
+    (
+        clean_student_id,
+        clean_phone,
+        clean_email,
+        clean_delivery,
+        clean_address,
+    ) = validate_buyer_info(
+        student_id, phone, email, delivery_method, shipping_address
+    )
+
     clean_name = full_name.strip()
     if len(clean_name) < 2:
         raise HTTPException(status_code=400, detail="กรุณากรอกชื่อ-นามสกุลให้ถูกต้อง")
@@ -84,6 +143,7 @@ async def create_order(
         raise HTTPException(
             status_code=400, detail=f"JSON format invalid: {str(e)}"
         )
+
     img_bytes = await slip_file.read()
     slip = extract_slip(img_bytes)
 
@@ -93,14 +153,11 @@ async def create_order(
 
     if slip["valid"]:
         if ref_id in existing_refs_cache:
-            raise HTTPException(status_code=400, detail="Duplicated Slip")
-        if slip["amount_match"]:
+            raise HTTPException(status_code=400, detail="Duplicated Slip (สลิปนี้ถูกใช้ไปแล้ว)")
+        if slip.get("amount_match"):
             payment_status = "VERIFIED"
         else:
-            # QR จริง แต่ยอดเงินไม่ตรง (เช่น โอนขาด/เกิน หรือ OCR อ่านเพี้ยน) -> ให้แอดมินเช็ก
             payment_status = "AMOUNT_MISMATCH"
-        
-        payment_status = "QR_VERIFIED"
 
     upload_res = cloudinary.uploader.upload(
         img_bytes, folder="club_shirt_slips"
@@ -109,7 +166,7 @@ async def create_order(
 
     async with order_lock:
         if slip["valid"] and ref_id in existing_refs_cache:
-            raise HTTPException(status_code=400, detail="Duplicated Slip")
+            raise HTTPException(status_code=400, detail="Duplicated Slip (สลิปนี้ถูกใช้ไปแล้ว)")
 
         current_order_count += 1
         order_id = f"ORD-{current_order_count:03d}"
@@ -127,9 +184,12 @@ async def create_order(
             total_price,       # H: total_price
             slip_url,          # I: slip_url
             ref_id,            # J: slip_ref_id
-            ocr_amount,       # K: ocr_amount
+            ocr_amount,        # K: ocr_amount
             payment_status,    # L: payment_status
             "UNCLAIMED",       # M: pickup_status
+            clean_email,       # N: email
+            clean_delivery,    # O: delivery_method
+            clean_address,     # P: shipping_address
         ]
         sheet.append_row(new_row)
 
@@ -140,19 +200,33 @@ async def create_order(
         "message": "Complete",
         "order_id": order_id,
         "track_id": track_id,
+        "timestamp": timestamp,
+        "student_id": clean_student_id,
+        "full_name": clean_name,
+        "email": clean_email,
+        "delivery_method": clean_delivery,
+        "shipping_address": clean_address,
+        "items": items_list,
+        "total_price": total_price,
         "payment_status": payment_status,
+        "pickup_status": "UNCLAIMED",
     }
 
+
 @app.get("/api/orders/{order_id}")
-def get_order_receipt(order_id: str, track_id: str):
+def get_order_receipt(order_id: str, track_id: Optional[str] = None):
     all_records = sheet.get_all_records()
+    target_oid = order_id.strip().upper()
 
     for row in all_records:
-        if (
-            str(row.get("order_id", "")).strip() == order_id.strip()
-            and str(row.get("track_id", "")).strip() == track_id.strip()
-        ):
-            # ซ่อนเบอร์โทรศัพท์ 6 ตัวหน้าเพื่อความเป็นส่วนตัว (เช่น xxx-xxx-1234)
+        row_oid = str(row.get("order_id", "")).strip().upper()
+        if row_oid == target_oid:
+            if track_id and str(row.get("track_id", "")).strip() != track_id.strip():
+                raise HTTPException(
+                    status_code=404,
+                    detail="Track ID ไม่ถูกต้องสำหรับเลขที่คำสั่งซื้อนี้",
+                )
+
             phone_str = str(row.get("phone", "")).strip()
             masked_phone = (
                 f"xxx-xxx-{phone_str[-4:]}" if len(phone_str) >= 4 else phone_str
@@ -165,6 +239,9 @@ def get_order_receipt(order_id: str, track_id: str):
                 "student_id": row["student_id"],
                 "full_name": row["full_name"],
                 "phone": masked_phone,
+                "email": row.get("email", "-"),
+                "delivery_method": row.get("delivery_method", "pickup"),
+                "shipping_address": row.get("shipping_address", "-"),
                 "items": json.loads(row["items_json"]),
                 "total_price": row["total_price"],
                 "payment_status": row["payment_status"],
@@ -173,42 +250,54 @@ def get_order_receipt(order_id: str, track_id: str):
 
     raise HTTPException(
         status_code=404,
-        detail="ไม่พบข้อมูลคำสั่งซื้อ หรือ Track ID ไม่ถูกต้อง",
+        detail="ไม่พบข้อมูลคำสั่งซื้อที่ระบุ กรุณาตรวจสอบเลข Order ID อีกครั้ง",
     )
 
+
 class TrackRequest(BaseModel):
-    student_id: str
-    phone_last4: str
+    order_id: Optional[str] = None
+    student_id: Optional[str] = None
+    phone_last4: Optional[str] = None
 
 
 @app.post("/api/track")
 def track_order(req: TrackRequest):
-    clean_id = req.student_id.strip()
-    clean_last4 = req.phone_last4.strip()
-
-    # ตรวจสอบรูปแบบด้วย Regex (รหัส นศ. 8 หลัก และเลขท้ายเบอร์โทร 4 หลัก)
-    if not re.match(r"^\d{8}$", clean_id) or not re.match(r"^\d{4}$", clean_last4):
-        raise HTTPException(
-            status_code=400,
-            detail="รูปแบบรหัสนักศึกษา (8 หลัก) หรือเลขท้ายเบอร์โทร (4 หลัก) ไม่ถูกต้อง",
-        )
-
     all_records = sheet.get_all_records()
     matched_orders = []
 
-    for row in all_records:
-        s_id = str(row.get("student_id", "")).strip()
-        phone = str(row.get("phone", "")).strip()
+    # โหมดที่ 1 (หลัก): ค้นหาด้วยเลข Order ID
+    if req.order_id and req.order_id.strip():
+        clean_oid = req.order_id.strip().upper()
+        if not re.match(r"^ORD-\d{3,}$", clean_oid):
+            raise HTTPException(
+                status_code=400,
+                detail="รูปแบบเลข Order ID ไม่ถูกต้อง (ตัวอย่างเช่น ORD-001)",
+            )
+        for row in all_records:
+            if str(row.get("order_id", "")).strip().upper() == clean_oid:
+                matched_orders.append(_format_track_record(row))
 
-        if s_id == clean_id and phone.endswith(clean_last4):
-            matched_orders.append({
-                "order_id": row["order_id"],
-                "track_id": row["track_id"],
-                "timestamp": row["timestamp"],
-                "total_price": row["total_price"],
-                "payment_status": row["payment_status"],
-                "pickup_status": row["pickup_status"],
-            })
+    # โหมดที่ 2 (สำรอง): ค้นหาด้วยรหัสนักศึกษา 8 หลัก + เบอร์โทร 4 ตัวท้าย
+    elif req.student_id and req.phone_last4:
+        clean_id = req.student_id.strip()
+        clean_last4 = req.phone_last4.strip()
+
+        if not re.match(r"^\d{8}$", clean_id) or not re.match(r"^\d{4}$", clean_last4):
+            raise HTTPException(
+                status_code=400,
+                detail="รูปแบบรหัสนักศึกษา (8 หลัก) หรือเลขท้ายเบอร์โทร (4 หลัก) ไม่ถูกต้อง",
+            )
+
+        for row in all_records:
+            s_id = str(row.get("student_id", "")).strip()
+            phone = str(row.get("phone", "")).strip()
+            if s_id == clean_id and phone.endswith(clean_last4):
+                matched_orders.append(_format_track_record(row))
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="กรุณาระบุเลข Order ID หรือระบุรหัสนักศึกษาพร้อมเบอร์โทร 4 ตัวท้าย",
+        )
 
     if not matched_orders:
         raise HTTPException(
@@ -217,3 +306,68 @@ def track_order(req: TrackRequest):
         )
 
     return {"orders": matched_orders}
+
+
+def _format_track_record(row: dict) -> dict:
+    try:
+        items = json.loads(row.get("items_json", "[]"))
+    except Exception:
+        items = []
+
+    return {
+        "order_id": row["order_id"],
+        "track_id": row["track_id"],
+        "timestamp": row["timestamp"],
+        "student_id": row["student_id"],
+        "full_name": row["full_name"],
+        "email": row.get("email", "-"),
+        "delivery_method": row.get("delivery_method", "pickup"),
+        "shipping_address": row.get("shipping_address", "-"),
+        "items": items,
+        "total_price": row["total_price"],
+        "payment_status": row["payment_status"],
+        "pickup_status": row["pickup_status"],
+    }
+
+
+class InquiryRequest(BaseModel):
+    sender_name: str
+    contact: str
+    topic: str
+    message: str
+
+
+@app.post("/api/inquiries")
+async def create_inquiry(req: InquiryRequest):
+    global current_inquiry_count
+
+    clean_sender = req.sender_name.strip()
+    clean_contact = req.contact.strip()
+    clean_topic = req.topic.strip()
+    clean_msg = req.message.strip()
+
+    if len(clean_sender) < 2 or len(clean_contact) < 3 or len(clean_msg) < 5:
+        raise HTTPException(
+            status_code=400,
+            detail="กรุณากรอกข้อมูลชื่อ ช่องทางติดต่อ และรายละเอียดข้อความให้ครบถ้วน",
+        )
+
+    async with inquiry_lock:
+        current_inquiry_count += 1
+        inquiry_id = f"INQ-{current_inquiry_count:03d}"
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        inquiry_sheet.append_row([
+            inquiry_id,
+            timestamp,
+            clean_sender,
+            clean_contact,
+            clean_topic,
+            clean_msg,
+            "UNREAD",
+        ])
+
+    return {
+        "message": "ส่งข้อความสอบถามเรียบร้อยแล้ว",
+        "inquiry_id": inquiry_id,
+    }
