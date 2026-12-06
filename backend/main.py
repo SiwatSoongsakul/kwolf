@@ -10,7 +10,9 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 import gspread
 from pydantic import BaseModel
-from slip_scanner import extract_slip
+from backend.slip_scanner import extract_slip
+import os
+from dotenv import load_dotenv
 
 app = FastAPI(title="KMITL KWolf Pre-order API")
 
@@ -22,13 +24,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-SHEET_ID = "1lTn6BCPtcULrI0zfOEyjNhOt4_xof99CB4jTeuq6wS8"
+load_dotenv()
+
+SHEET_ID = os.getenv("SHEET_ID")
 CREDENTIALS_FILE = "./credentials.json"
 
 cloudinary.config(
-    cloud_name="j1gcyvgv",
-    api_key="848887598892475",
-    api_secret="dVlGTNPs9-aXcc2rZBw-EyZKpM4",
+    cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"),
+    api_key=os.getenv("CLOUDINARY_API_KEY"),
+    api_secret=os.getenv("CLOUDINARY_API_SECRET"),
     secure=True,
 )
 
