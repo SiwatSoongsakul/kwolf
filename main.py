@@ -145,19 +145,36 @@ async def create_order(
         )
 
     img_bytes = await slip_file.read()
-    slip = extract_slip(img_bytes)
+    # ส่ง expected_amount=float(total_price) และเช็ก key "valid_qr" ตาม slip_scanner.py
+    slip = extract_slip(img_bytes, float(total_price))
 
-    ref_id = slip["ref_id"] or "NO_QR_DETECTED"
-    ocr_amount = slip["ocr_amount"] if slip["ocr_amount"] is not None else "OCR_FAILED"
-    payment_status = "PENDING"
+    is_valid_qr = slip.get("valid_qr", False)
+    ref_id = slip.get("ref_id") or "NO_QR_DETECTED"
+    ocr_amount = slip.get("ocr_amount")
 
-    if slip["valid"]:
-        if ref_id in existing_refs_cache:
-            raise HTTPException(status_code=400, detail="Duplicated Slip (สลิปนี้ถูกใช้ไปแล้ว)")
-        if slip.get("amount_match"):
-            payment_status = "VERIFIED"
-        else:
-            payment_status = "AMOUNT_MISMATCH"
+    # 1. กรณีไม่พบ Mini-QR Code ของสลิปธนาคาร
+    if not is_valid_qr:
+        raise HTTPException(
+            status_code=400,
+            detail="ไม่พบ QR Code บนสลิป กรุณาอัปโหลดรูปสลิปธนาคารต้นฉบับที่ชัดเจน",
+        )
+
+    # 2. กรณีสลิปซ้ำ
+    if ref_id in existing_refs_cache:
+        raise HTTPException(
+            status_code=400,
+            detail="สลิปนี้ถูกใช้ไปแล้ว (Duplicated Slip)",
+        )
+
+    # 3. กรณีอ่านยอดเงินไม่ออก หรือยอดเงินไม่ตรงกับราคาที่ต้องชำระ
+    if not slip.get("amount_match"):
+        detected_text = f"{ocr_amount:,.2f} บาท" if ocr_amount is not None else "ไม่สามารถอ่านยอดเงินได้"
+        raise HTTPException(
+            status_code=400,
+            detail=f"ยอดเงินในสลิปไม่ตรงกับยอดชำระ (ยอดที่ต้องชำระ {total_price:,} บาท / ตรวจพบบนสลิป: {detected_text})",
+        )
+
+    payment_status = "VERIFIED"
 
     upload_res = cloudinary.uploader.upload(
         img_bytes, folder="club_shirt_slips"
@@ -165,7 +182,7 @@ async def create_order(
     slip_url = upload_res["secure_url"]
 
     async with order_lock:
-        if slip["valid"] and ref_id in existing_refs_cache:
+        if is_valid_qr and ref_id in existing_refs_cache:
             raise HTTPException(status_code=400, detail="Duplicated Slip (สลิปนี้ถูกใช้ไปแล้ว)")
 
         current_order_count += 1
@@ -193,7 +210,7 @@ async def create_order(
         ]
         sheet.append_row(new_row)
 
-        if slip["valid"]:
+        if is_valid_qr:
             existing_refs_cache.add(ref_id)
 
     return {
