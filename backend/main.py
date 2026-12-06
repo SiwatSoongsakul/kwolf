@@ -10,7 +10,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 import gspread
 from pydantic import BaseModel
-from backend.slip_scanner import extract_slip
+from slip_scanner import extract_slip
 import os
 from dotenv import load_dotenv
 
