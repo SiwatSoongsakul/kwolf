@@ -6,10 +6,19 @@
   --color-brand-accent-hover: #9A6147;
   --color-brand-sand: #D8D2C2;
   --color-brand-cream: #FAF7F0;
+
+  --font-serif: "Cinzel", "IBM Plex Sans Thai", Georgia, serif;
+  --font-sans: "IBM Plex Sans Thai", sans-serif;
 }
 
 body {
-  font-family: 'Kanit', sans-serif;
+  font-family: var(--font-sans);
   background-color: #FAF7F0;
   color: #4A4947;
+}
+
+h1, h2, .font-luxury {
+  font-family: var(--font-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.35;
 }

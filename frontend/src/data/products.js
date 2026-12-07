@@ -4,7 +4,7 @@ export const SHIPPING_FEE = 50;
 export const SHIRT_STYLES = [
 {
     id: "black",
-    name: "KWolf Jersey — สีดำ (Obsidian Black)",
+    name: "KWolf Jersey — สีดำ",
     shortName: "สีดำ (Black)",
     colorHex: "#18181b",
     price: SHIRT_PRICE,
@@ -15,7 +15,7 @@ export const SHIRT_STYLES = [
 },
 {
     id: "white",
-    name: "KWolf Jersey — สีขาว (Arctic White)",
+    name: "KWolf Jersey — สีขาว",
     shortName: "สีขาว (White)",
     colorHex: "#f8fafc",
     price: SHIRT_PRICE,
@@ -26,7 +26,7 @@ export const SHIRT_STYLES = [
 },
 {
     id: "blue",
-    name: "KWolf Jersey — สีน้ำเงิน (KMITL Blue)",
+    name: "KWolf Jersey — สีน้ำเงิน",
     shortName: "สีน้ำเงิน (Blue)",
     colorHex: "#1d4ed8",
     price: SHIRT_PRICE,
