@@ -1,14 +1,11 @@
 import { useState } from "react";
 import {
-    MapPin,
-    AtSign,
-    Send,
-    CheckCircle2,
-    AlertCircle,
-    Loader2,
-    ArrowUpRight,
-    Clock,
-    HelpCircle,
+Send,
+CheckCircle2,
+AlertCircle,
+Loader2,
+ArrowUpRight,
+Search,
 } from "lucide-react";
 import { CLUB_INFO } from "../data/products";
 import ScrollReveal from "../components/ScrollReveal";
@@ -26,14 +23,14 @@ const INQUIRY_TOPICS = [
 const FAQ_ITEMS = [
 {
     q: "สั่งพรีออเดอร์แล้ว สามารถแก้ไขไซส์หรือชื่อสกรีนภายหลังได้ไหม?",
-    a: "สามารถแจ้งขอแก้ไขได้ก่อนวันปิดรอบพรีออเดอร์ โดยส่งข้อความผ่านแบบฟอร์มด้านข้างพร้อมระบุเลข Order ID (เช่น ORD-001) และรายละเอียดที่ต้องการแก้ไข",
+    a: "สามารถแจ้งขอแก้ไขได้ก่อนวันปิดรอบพรีออเดอร์ โดยส่งข้อความผ่านแบบฟอร์มด้านบนพร้อมระบุเลข Order ID (เช่น ORD-001) และรายละเอียดที่ต้องการแก้ไข",
 },
 {
     q: "ไม่มีรหัสนักศึกษา สจล. (บุคคลทั่วไป) สามารถสั่งซื้อได้หรือไม่?",
     a: "สั่งซื้อได้ตามปกติครับ ในขั้นตอนกรอกข้อมูลผู้สั่งซื้อ ให้ใส่เครื่องหมาย - (ขีด) ในช่องรหัสนักศึกษา และเลือกจัดส่งพัสดุหรือนัดรับได้ตามสะดวก",
 },
 {
-    q: "หากลืมบันทึกหน้าจอ E-Receipt หรือทำเลข Order ID หายต้องทำอย่างไร?",
+    q: "หากลืมบันทึกใบเสร็จ E-Receipt หรือทำเลข Order ID หายต้องทำอย่างไร?",
     a: "สามารถทักสอบถามทาง IG หรือส่งข้อความแจ้งชื่อ-นามสกุลและเบอร์โทรศัพท์ที่ใช้สั่งซื้อผ่านแบบฟอร์มติดต่อ เพื่อให้ทีมงานค้นหาเลข Order ID ให้ได้ครับ",
 },
 ];
@@ -98,273 +95,271 @@ const handleSubmit = async (e) => {
 };
 
 return (
-    <div className="mx-auto max-w-6xl space-y-16 pb-20">
+    <div className="mx-auto max-w-4xl space-y-20 pb-24 pt-4">
     {/* =========================================================
-        1. EDITORIAL HEADER
+        1. HERO EDITORIAL STATEMENT (สไตล์ภาพที่ 1 ส่วนบน)
     ========================================================= */}
-    <ScrollReveal className="border-b border-brand-sand pb-8">
-        <p className="text-xs font-semibold tracking-[0.28em] text-brand-accent uppercase">
-        ABOUT & INQUIRIES • ENGINEERING, KMITL
-        </p>
-        <div className="mt-3 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <h1 className="font-serif text-3xl font-bold tracking-tight text-brand-dark sm:text-5xl">
-            KWOLF / ROOM K
+    <ScrollReveal className="border-b border-brand-sand pb-16">
+        <div className="flex items-center gap-3 text-xs tracking-[0.22em] text-brand-accent">
+        <span className="h-px w-8 bg-brand-accent/60" />
+        <span className="font-serif italic">Est. 2026 • KMITL</span>
+        </div>
+
+        <h1 className="mt-6 font-serif text-4xl font-normal leading-[1.15] tracking-tight text-brand-dark sm:text-6xl">
+        We make jerseys
+        <br />
+        worth keeping.
         </h1>
-        <p className="max-w-md text-sm font-light leading-relaxed text-brand-dark/80">
-            ช่องทางข้อมูลอย่างเป็นทางการของชมรม KWOLF คณะวิศวกรรมศาสตร์ สจล.
-            และศูนย์รับเรื่องสอบถามเกี่ยวกับการพรีออเดอร์เสื้อคอลเลกชัน 2026
+
+        <p className="mt-6 max-w-xl text-base font-light leading-relaxed text-brand-dark/80 sm:text-lg">
+        KWOLF / ROOM K ออกแบบเสื้อพรีออเดอร์สำหรับนักศึกษา สจล. และทุกคนที่ใส่ใจในรายละเอียด
+        สวมใส่ได้จริงทั้งในสนามและในชีวิตประจำวัน
+        </p>
+    </ScrollReveal>
+
+    {/* =========================================================
+        2. PHILOSOPHY SECTION (สไตล์ภาพที่ 1 ส่วนล่าง)
+    ========================================================= */}
+    <ScrollReveal delay={100} className="border-b border-brand-sand pb-16">
+        <p className="font-serif text-lg italic text-brand-accent">
+        Philosophy
+        </p>
+
+        <h2 className="mt-3 font-serif text-3xl font-normal leading-[1.18] tracking-tight text-brand-dark sm:text-5xl">
+        Confidently
+        <br />
+        understated.
+        </h2>
+
+        <div className="mt-6 max-w-xl space-y-4 text-sm font-light leading-relaxed text-brand-dark/80 sm:text-base">
+        <p>
+            ทุกรายละเอียดบนเสื้อถูกออกแบบอย่างตั้งใจ เราเลือกความเรียบง่ายที่ดูดีเหนือกาลเวลา
+            มากกว่าลวดลายที่ฉูดฉาดเพียงชั่วคราว
+        </p>
+        <p>
+            เราใส่ใจในทุกขั้นตอนการผลิตและงานสกรีนชื่อ-หมายเลขเฉพาะบุคคล
+            เพื่อให้เสื้อแต่ละตัวเป็นของที่คุณหยิบมาใส่ได้อย่างมั่นใจ
         </p>
         </div>
     </ScrollReveal>
 
     {/* =========================================================
-        2. SPLIT LAYOUT: ข้อมูลชมรม (ซ้าย 5 ส่วน) + ฟอร์มติดต่อ (ขวา 7 ส่วน)
+        3. CONTACT US (สไตล์ภาพที่ 2 จัดกึ่งกลางมินิมอล)
     ========================================================= */}
-    <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-14">
-        {/* ฝั่งซ้าย: ข้อมูลชมรม & ช่องทางติดต่อ */}
-        <ScrollReveal delay={100} className="space-y-8 lg:col-span-5">
-        <div className="space-y-4">
-            <span className="text-[11px] font-semibold tracking-[0.25em] text-brand-accent uppercase">
-            01 • OFFICIAL CHANNELS
-            </span>
-            <h2 className="text-2xl font-bold text-brand-dark">
-            ข้อมูลติดต่อ & จุดนัดรับสินค้า
-            </h2>
-            <p className="text-sm font-light leading-relaxed text-brand-dark/80">
-            หากมีข้อสงสัยเร่งด่วนหรือต้องการติดตามประกาศวันปิดรอบและกำหนดการรับเสื้อ
-            สามารถติดตามได้โดยตรงผ่านช่องทางหลักของชมรม
-            </p>
-        </div>
+    <ScrollReveal delay={150} className="border-b border-brand-sand pb-16 text-center">
+        <h2 className="font-serif text-3xl font-normal italic text-brand-accent sm:text-4xl">
+        Contact Us
+        </h2>
 
-        <div className="divide-y divide-brand-sand border-y border-brand-sand">
-            {/* Instagram */}
+        <div className="mt-10 space-y-8">
+        {/* Instagram */}
+        <div>
+            <p className="text-[11px] font-semibold tracking-[0.28em] text-brand-dark/55 uppercase">
+            INSTAGRAM
+            </p>
             <a
             href={CLUB_INFO.igUrl}
             target="_blank"
             rel="noreferrer"
-            className="group flex items-start justify-between py-5 transition-colors hover:bg-brand-sand/20"
+            className="mt-2 inline-flex items-center gap-1 border-b border-brand-dark/40 pb-1 font-serif text-2xl italic text-brand-dark transition-colors hover:border-brand-accent hover:text-brand-accent sm:text-3xl"
             >
-            <div className="flex items-start gap-3.5">
-                <AtSign className="mt-0.5 h-5 w-5 shrink-0 text-brand-accent" />
-                <div>
-                <p className="text-xs font-semibold tracking-[0.15em] text-brand-dark/65 uppercase">
-                    INSTAGRAM OFFICIAL
-                </p>
-                <p className="mt-1 text-base font-bold text-brand-dark group-hover:text-brand-accent">
-                    {CLUB_INFO.igHandle}
-                </p>
-                <p className="mt-0.5 text-xs font-light text-brand-dark/70">
-                    อัปเดตวันปิดรอบ สถานะการผลิต และแจ้งนัดรับ
-                </p>
-                </div>
-            </div>
-            <ArrowUpRight className="h-4 w-4 text-brand-dark/50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand-accent" />
+            <span>{CLUB_INFO.igHandle}</span>
+            <ArrowUpRight className="h-5 w-5 opacity-70" />
             </a>
-
-            {/* จุดนัดรับสินค้า */}
-            <div className="flex items-start gap-3.5 py-5">
-            <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-brand-accent" />
-            <div>
-                <p className="text-xs font-semibold tracking-[0.15em] text-brand-dark/65 uppercase">
-                PICKUP LOCATION (KMITL)
-                </p>
-                <p className="mt-1 text-sm font-semibold text-brand-dark">
-                {CLUB_INFO.pickupLocation}
-                </p>
-                <p className="mt-0.5 text-xs font-light text-brand-dark/70">
-                สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง
-                </p>
-            </div>
-            </div>
-
-            {/* เวลาตอบกลับ */}
-            <div className="flex items-start gap-3.5 py-5">
-            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-brand-accent" />
-            <div>
-                <p className="text-xs font-semibold tracking-[0.15em] text-brand-dark/65 uppercase">
-                RESPONSE TIME
-                </p>
-                <p className="mt-1 text-sm font-semibold text-brand-dark">
-                ทีมงานตรวจสอบข้อความทุกวัน
-                </p>
-                <p className="mt-0.5 text-xs font-light text-brand-dark/70">
-                โปรดระบุช่องทางติดต่อกลับที่ชัดเจน (IG / Line / เบอร์โทร)
-                </p>
-            </div>
-            </div>
         </div>
 
-        <div className="pt-2">
-            <button
-            type="button"
-            onClick={() => onNavigate("track")}
-            className="w-full border border-brand-dark py-3.5 text-xs font-semibold tracking-[0.18em] text-brand-dark uppercase transition-colors hover:bg-brand-dark hover:text-brand-cream cursor-pointer"
-            >
-            ตรวจสอบสถานะออเดอร์ด้วย Order ID
-            </button>
+        {/* Pickup Location */}
+        <div>
+            <p className="text-[11px] font-semibold tracking-[0.28em] text-brand-dark/55 uppercase">
+            PICKUP LOCATION • KMITL
+            </p>
+            <p className="mt-2 font-serif text-xl text-brand-dark sm:text-2xl">
+            {CLUB_INFO.pickupLocation}
+            </p>
+            <p className="mt-1 text-xs font-light text-brand-dark/65">
+            สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง
+            </p>
         </div>
-        </ScrollReveal>
+        </div>
+    </ScrollReveal>
 
-        {/* ฝั่งขวา: แบบฟอร์มติดต่อสอบถาม (เชื่อมต่อ POST /api/inquiries) */}
-        <ScrollReveal delay={220} className="lg:col-span-7">
-        <div className="border border-brand-sand bg-white p-6 shadow-xs sm:p-9">
-            <div className="border-b border-brand-sand pb-4">
-            <span className="text-[11px] font-semibold tracking-[0.25em] text-brand-accent uppercase">
-                02 • DIRECT MESSAGE
-            </span>
-            <h2 className="mt-1.5 text-xl font-bold text-brand-dark sm:text-2xl">
-                ส่งข้อความติดต่อสอบถามทีมงาน
-            </h2>
-            </div>
+    {/* =========================================================
+        4. DIRECT INQUIRY FORM (แบบฟอร์มส่งข้อความเข้า Google Sheets)
+    ========================================================= */}
+    <ScrollReveal delay={180} className="border-b border-brand-sand pb-16">
+        <div className="mx-auto max-w-2xl">
+        <div className="text-center">
+            <p className="text-[11px] font-semibold tracking-[0.28em] text-brand-accent uppercase">
+            DIRECT INQUIRY
+            </p>
+            <h3 className="mt-2 font-serif text-2xl font-normal text-brand-dark sm:text-3xl">
+            ส่งข้อความถึงทีมงาน
+            </h3>
+            <p className="mt-2 text-xs font-light text-brand-dark/70 sm:text-sm">
+            สอบถามสถานะออเดอร์ แจ้งแก้ไขไซส์/ชื่อสกรีน หรือสอบถามข้อมูลเพิ่มเติม
+            </p>
+        </div>
 
-            {inquiryId ? (
-            <div className="my-6 space-y-5 border border-emerald-200 bg-emerald-50/70 p-6 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+        {inquiryId ? (
+            <div className="mt-8 space-y-5 border border-emerald-200 bg-emerald-50/70 p-8 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
                 <CheckCircle2 className="h-7 w-7" />
-                </div>
-                <div>
+            </div>
+            <div>
                 <p className="text-xs font-semibold tracking-[0.2em] text-emerald-800 uppercase">
-                    MESSAGE SENT • {inquiryId}
+                MESSAGE SENT • {inquiryId}
                 </p>
-                <h3 className="mt-1 text-lg font-bold text-brand-dark">
-                    ส่งข้อความเรียบร้อยแล้ว
-                </h3>
+                <h4 className="mt-1 text-lg font-bold text-brand-dark">
+                ส่งข้อความเรียบร้อยแล้ว
+                </h4>
                 <p className="mt-1.5 text-xs leading-relaxed text-brand-dark/75">
-                    ระบบบันทึกข้อความของคุณเรียบร้อยแล้ว ทีมงานจะติดต่อกลับผ่านช่องทางที่คุณระบุไว้โดยเร็วที่สุด
+                ระบบบันทึกข้อความของคุณเรียบร้อยแล้ว ทีมงานจะติดต่อกลับผ่านช่องทางที่คุณระบุไว้โดยเร็วที่สุด
                 </p>
-                </div>
-                <button
+            </div>
+            <button
                 type="button"
                 onClick={() => setInquiryId("")}
                 className="border border-brand-dark bg-white px-6 py-2.5 text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase transition-colors hover:bg-brand-dark hover:text-brand-cream cursor-pointer"
-                >
+            >
                 ส่งข้อความเพิ่มเติม
-                </button>
+            </button>
             </div>
-            ) : (
-            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        ) : (
+            <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
-                    <label className="block text-xs font-semibold text-brand-dark">
+                <label className="block text-xs font-medium tracking-wide text-brand-dark/80">
                     ชื่อผู้ติดต่อ *
-                    </label>
-                    <input
+                </label>
+                <input
                     type="text"
                     required
                     value={senderName}
                     onChange={(e) => setSenderName(e.target.value)}
                     placeholder="เช่น นนท์ / สมชาย ใจดี"
-                    className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-brand-dark/40 focus:border-brand-accent focus:bg-white focus:outline-none"
-                    />
+                    className="mt-1.5 w-full border border-brand-sand bg-white px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-brand-dark/35 focus:border-brand-accent focus:outline-none"
+                />
                 </div>
 
                 <div>
-                    <label className="block text-xs font-semibold text-brand-dark">
+                <label className="block text-xs font-medium tracking-wide text-brand-dark/80">
                     ช่องทางติดต่อกลับ (IG / Line / เบอร์โทร) *
-                    </label>
-                    <input
+                </label>
+                <input
                     type="text"
                     required
                     value={contact}
                     onChange={(e) => setContact(e.target.value)}
                     placeholder="เช่น IG: @yourname หรือ 08xxxxxxxx"
-                    className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-brand-dark/40 focus:border-brand-accent focus:bg-white focus:outline-none"
-                    />
-                </div>
-                </div>
-
-                <div>
-                <label className="block text-xs font-semibold text-brand-dark">
-                    หัวข้อที่ต้องการติดต่อ *
-                </label>
-                <select
-                    value={topic}
-                    onChange={(e) => setTopic(e.target.value)}
-                    className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm text-brand-dark focus:border-brand-accent focus:bg-white focus:outline-none"
-                >
-                    {INQUIRY_TOPICS.map((t) => (
-                    <option key={t} value={t}>
-                        {t}
-                    </option>
-                    ))}
-                </select>
-                </div>
-
-                <div>
-                <label className="block text-xs font-semibold text-brand-dark">
-                    รายละเอียดข้อความ *
-                </label>
-                <textarea
-                    rows={4}
-                    required
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="พิมพ์รายละเอียดคำถาม หรือระบุเลข Order ID (เช่น ORD-001) หากต้องการสอบถามเกี่ยวกับออเดอร์..."
-                    className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-brand-dark/40 focus:border-brand-accent focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full border border-brand-sand bg-white px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-brand-dark/35 focus:border-brand-accent focus:outline-none"
                 />
                 </div>
+            </div>
 
-                {error && (
+            <div>
+                <label className="block text-xs font-medium tracking-wide text-brand-dark/80">
+                หัวข้อที่ต้องการติดต่อ *
+                </label>
+                <select
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                className="mt-1.5 w-full border border-brand-sand bg-white px-3.5 py-2.5 text-sm text-brand-dark focus:border-brand-accent focus:outline-none"
+                >
+                {INQUIRY_TOPICS.map((t) => (
+                    <option key={t} value={t}>
+                    {t}
+                    </option>
+                ))}
+                </select>
+            </div>
+
+            <div>
+                <label className="block text-xs font-medium tracking-wide text-brand-dark/80">
+                รายละเอียดข้อความ *
+                </label>
+                <textarea
+                rows={4}
+                required
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="พิมพ์รายละเอียดคำถาม หรือระบุเลข Order ID (เช่น ORD-001)..."
+                className="mt-1.5 w-full border border-brand-sand bg-white px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-brand-dark/35 focus:border-brand-accent focus:outline-none"
+                />
+            </div>
+
+            {error && (
                 <div className="flex items-start gap-2 border border-red-300 bg-red-50 p-3.5 text-xs text-red-700">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <p>{error}</p>
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>{error}</p>
                 </div>
-                )}
+            )}
 
-                <button
+            <button
                 type="submit"
                 disabled={submitting}
                 className="flex w-full items-center justify-center gap-2.5 bg-brand-dark py-4 text-xs font-semibold tracking-[0.2em] text-brand-cream uppercase transition-colors hover:bg-brand-accent disabled:opacity-50 cursor-pointer"
-                >
+            >
                 {submitting ? (
-                    <>
+                <>
                     <Loader2 className="h-4 w-4 animate-spin" />
                     <span>กำลังส่งข้อความ...</span>
-                    </>
+                </>
                 ) : (
-                    <>
+                <>
                     <Send className="h-4 w-4" />
                     <span>ส่งข้อความถึงทีมงาน</span>
-                    </>
+                </>
                 )}
-                </button>
+            </button>
             </form>
-            )}
+        )}
         </div>
-        </ScrollReveal>
-    </div>
+    </ScrollReveal>
 
     {/* =========================================================
-        3. FAQ (คำถามที่พบบ่อย)
+        5. FAQ & SUPPORT FOOTER (สไตล์มินิมอลเรียบง่าย)
     ========================================================= */}
-    <ScrollReveal delay={150} className="border-t border-brand-sand pt-12">
-        <div className="flex items-center gap-2 text-brand-accent">
-        <HelpCircle className="h-4 w-4" />
-        <span className="text-xs font-semibold tracking-[0.25em] uppercase">
-            FREQUENTLY ASKED QUESTIONS
-        </span>
-        </div>
-        <h2 className="mt-2 text-2xl font-bold text-brand-dark">
-        คำถามที่พบบ่อย
-        </h2>
+    <ScrollReveal delay={200} className="space-y-12">
+        <div>
+        <p className="text-[11px] font-semibold tracking-[0.28em] text-brand-accent uppercase">
+            FAQ
+        </p>
+        <h3 className="mt-2 font-serif text-2xl font-normal text-brand-dark sm:text-3xl">
+            คำถามที่พบบ่อย
+        </h3>
 
-        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
-        {FAQ_ITEMS.map((item, idx) => (
-            <div
-            key={idx}
-            className="border border-brand-sand bg-brand-cream/50 p-6"
-            >
-            <span className="font-mono text-xs font-bold text-brand-accent">
-                Q0{idx + 1}.
-            </span>
-            <h3 className="mt-2 text-sm font-bold leading-snug text-brand-dark">
+        <div className="mt-6 divide-y divide-brand-sand border-y border-brand-sand">
+            {FAQ_ITEMS.map((item, idx) => (
+            <div key={idx} className="py-5">
+                <h4 className="text-sm font-semibold text-brand-dark sm:text-base">
                 {item.q}
-            </h3>
-            <p className="mt-2.5 text-xs font-light leading-relaxed text-brand-dark/80">
+                </h4>
+                <p className="mt-2 text-xs font-light leading-relaxed text-brand-dark/75 sm:text-sm">
                 {item.a}
-            </p>
+                </p>
             </div>
-        ))}
+            ))}
+        </div>
+        </div>
+
+        {/* ปุ่มลัดไปหน้าตรวจสอบออเดอร์ */}
+        <div className="flex flex-col items-center justify-between gap-4 bg-brand-sand/30 p-6 sm:flex-row sm:px-8">
+        <div>
+            <p className="text-xs font-semibold tracking-[0.18em] text-brand-accent uppercase">
+            SUPPORT
+            </p>
+            <p className="mt-1 text-sm text-brand-dark/85">
+            สั่งซื้อเรียบร้อยแล้ว? ตรวจสอบสถานะการชำระเงินและรับสินค้าได้ที่นี่
+            </p>
+        </div>
+        <button
+            type="button"
+            onClick={() => onNavigate("track")}
+            className="inline-flex shrink-0 items-center gap-2 border border-brand-dark bg-white px-5 py-3 text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase transition-colors hover:bg-brand-dark hover:text-brand-cream cursor-pointer"
+        >
+            <Search className="h-3.5 w-3.5" />
+            <span>Track Your Order</span>
+        </button>
         </div>
     </ScrollReveal>
     </div>
