@@ -9,7 +9,7 @@ export const SHIRT_STYLES = [
     colorHex: "#18181b",
     price: SHIRT_PRICE,
     images: [
-    "/black.jpeg"
+    "/black.jpg"
     ],
 },
 {
@@ -19,7 +19,7 @@ export const SHIRT_STYLES = [
     colorHex: "#f8fafc",
     price: SHIRT_PRICE,
     images: [
-    "/white.jpeg"
+    "/white.jpg"
     ],
 },
 {
@@ -29,7 +29,7 @@ export const SHIRT_STYLES = [
     colorHex: "#1d4ed8",
     price: SHIRT_PRICE,
     images: [
-    "/blue.jpeg"
+    "/blue.jpg"
     ],
 },
 ];
