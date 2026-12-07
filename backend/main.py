@@ -28,6 +28,7 @@ load_dotenv()
 
 SHEET_ID = os.getenv("SHEET_ID")
 CREDENTIALS_FILE = "./credentials.json"
+GOOGLE_CREDS_JSON = os.getenv("GOOGLE_CREDENTIALS_JSON")
 
 cloudinary.config(
     cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"),
@@ -36,7 +37,11 @@ cloudinary.config(
     secure=True,
 )
 
-gc = gspread.service_account(filename=CREDENTIALS_FILE)
+if GOOGLE_CREDS_JSON:
+    creds_dict = json.loads(GOOGLE_CREDS_JSON)
+    gc = gspread.service_account_from_dict(creds_dict)
+else:
+    gc = gspread.service_account(filename=CREDENTIALS_FILE)
 spreadsheet = gc.open_by_key(SHEET_ID)
 sheet = spreadsheet.worksheet("Order")
 
@@ -72,7 +77,7 @@ def validate_buyer_info(
     clean_delivery = delivery_method.strip().lower()
     clean_address = (shipping_address or "").strip()
 
-    if not re.match(r"^\d{8}$", clean_id):
+    if clean_id != "-" and not re.match(r"^\d{8}$", clean_id):
         raise HTTPException(
             status_code=400,
             detail="รหัสนักศึกษาต้องเป็นตัวเลข 8 หลัก (กรณีบุคคลทั่วไปให้ใส่ -)",
@@ -287,6 +292,12 @@ def get_order_receipt(order_id: str, track_id: Optional[str] = None):
                 f"xxx-xxx-{phone_str[-4:]}" if len(phone_str) >= 4 else phone_str
             )
 
+            try:
+                raw_items = str(row.get("items_json", "")).strip()
+                items = json.loads(raw_items) if raw_items else []
+            except Exception:
+                items = []
+
             return {
                 "order_id": row["order_id"],
                 "track_id": row["track_id"],
@@ -297,7 +308,7 @@ def get_order_receipt(order_id: str, track_id: Optional[str] = None):
                 "email": row.get("email", "-"),
                 "delivery_method": row.get("delivery_method", "pickup"),
                 "shipping_address": row.get("shipping_address", "-"),
-                "items": json.loads(row["items_json"]),
+                "items": items,
                 "total_price": row["total_price"],
                 "payment_status": row["payment_status"],
                 "pickup_status": row["pickup_status"],
@@ -426,3 +437,7 @@ async def create_inquiry(req: InquiryRequest):
         "message": "ส่งข้อความสอบถามเรียบร้อยแล้ว",
         "inquiry_id": inquiry_id,
     }
+
+@app.get("/")
+def health_check():
+    return {"status": "ok", "service": "KMITL KWolf Pre-order API"}
