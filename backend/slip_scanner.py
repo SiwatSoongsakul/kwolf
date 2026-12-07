@@ -1,11 +1,11 @@
 import re
 import cv2
 import numpy as np
-from pyzbar.pyzbar import decode
 from rapidocr_onnxruntime import RapidOCR
 
 # โหลดโมเดล OCR แค่ครั้งเดียวตอนเริ่มต้นเซิร์ฟเวอร์
 ocr_engine = RapidOCR()
+qr_detector = cv2.QRCodeDetector()
 
 
 def extract_amount_from_text(ocr_texts: list[str], expected_amount: float) -> float | None:
@@ -32,6 +32,36 @@ def extract_amount_from_text(ocr_texts: list[str], expected_amount: float) -> fl
     return detected_amounts[0]
 
 
+def _scan_qr_opencv(img: np.ndarray) -> str | None:
+    """ใช้ OpenCV QRCodeDetector อ่านข้อมูล QR Code จากหลายรูปแบบภาพ"""
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    _, thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+
+    # ลองอ่านจากภาพต้นฉบับ, ภาพขาวดำ และภาพ Threshold ตามลำดับ
+    candidates = [img, gray, thresh]
+
+    # กรณีรูปสลิปขนาดใหญ่มากจากหน้าจอมือถือ ลองย่อขนาดลง 50% ช่วยให้จับ Mini-QR ง่ายขึ้น
+    h, w = gray.shape[:2]
+    if max(h, w) > 1200:
+        resized = cv2.resize(gray, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
+        candidates.append(resized)
+
+    for candidate in candidates:
+        # รองรับกรณีมีหลาย QR ในภาพเดียว (เช่น QR รับเงิน + Mini-QR ตรวจสอบสลิป)
+        retval, decoded_info, _, _ = qr_detector.detectAndDecodeMulti(candidate)
+        if retval and decoded_info:
+            for data in decoded_info:
+                if data and data.startswith("00") and len(data) > 30:
+                    return data
+
+        # Fallback: อ่านแบบ QR เดี่ยว
+        single_data, _, _ = qr_detector.detectAndDecode(candidate)
+        if single_data and single_data.startswith("00") and len(single_data) > 30:
+            return single_data
+
+    return None
+
+
 def extract_slip(image_bytes: bytes, expected_amount: float) -> dict:
     """อ่านทั้ง Mini-QR Code และตรวจสอบยอดเงินบนสลิป"""
     nparr = np.frombuffer(image_bytes, np.uint8)
@@ -40,22 +70,10 @@ def extract_slip(image_bytes: bytes, expected_amount: float) -> dict:
     if img is None:
         return {"valid_qr": False, "ref_id": None, "ocr_amount": None, "amount_match": False}
 
-    # --- 1. อ่าน Mini-QR Code ---
-    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    decoded_objects = decode(gray)
-
-    if not decoded_objects:
-        _, thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-        decoded_objects = decode(thresh)
-
-    valid_qr = False
-    ref_id = None
-    for obj in decoded_objects:
-        qr_data = obj.data.decode("utf-8")
-        if qr_data.startswith("00") and len(qr_data) > 30:
-            valid_qr = True
-            ref_id = qr_data[:45]
-            break
+    # --- 1. อ่าน Mini-QR Code ด้วย OpenCV ---
+    qr_data = _scan_qr_opencv(img)
+    valid_qr = qr_data is not None
+    ref_id = qr_data[:45] if valid_qr else None
 
     # --- 2. อ่านยอดเงินด้วย RapidOCR ---
     ocr_result, _ = ocr_engine(img)
