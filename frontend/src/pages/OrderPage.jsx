@@ -6,6 +6,7 @@ import {
 ShoppingBag,
 Plus,
 Trash2,
+Pencil,
 AlertCircle,
 CheckCircle2,
 QrCode,
@@ -53,8 +54,9 @@ const [customNumber, setCustomNumber] = useState("");
 const [quantity, setQuantity] = useState(1);
 const [itemError, setItemError] = useState("");
 
-// 2. ตะกร้าสินค้า & Drawer บนมือถือ
+// 2. ตะกร้าสินค้า, โหมดแก้ไขรายการ & Drawer บนมือถือ
 const [cart, setCart] = useState([]);
+const [editingItemId, setEditingItemId] = useState(null);
 const [mobileCartOpen, setMobileCartOpen] = useState(false);
 
 // 3. ข้อมูลผู้สั่งซื้อ
@@ -130,7 +132,30 @@ useEffect(() => {
     };
 }, [totalPrice]);
 
-// เพิ่มสินค้าลงตะกร้า
+// รีเซ็ตฟอร์มเลือกเสื้อกลับค่าเริ่มต้น
+const resetItemForm = () => {
+    setEditingItemId(null);
+    setCustomName("");
+    setCustomNumber("");
+    setQuantity(1);
+    setItemError("");
+};
+
+// ดึงรายการจากตะกร้ากลับมาแก้ไขในฟอร์ม
+const handleStartEditItem = (item) => {
+    setItemError("");
+    setStepError("");
+    setEditingItemId(item.id);
+    setSelectedStyleId(item.styleId);
+    setSelectedSize(item.size);
+    setCustomName(item.name === "-" ? "" : item.name);
+    setCustomNumber(item.number === "-" ? "" : item.number);
+    setQuantity(item.qty);
+    setMobileCartOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+// เพิ่มสินค้าลงตะกร้า หรือบันทึกการแก้ไขรายการเดิม
 const handleAddToCart = (e) => {
     e.preventDefault();
     setItemError("");
@@ -150,6 +175,54 @@ const handleAddToCart = (e) => {
     const cleanName = customName.trim() || "-";
     const cleanNumber = trimmedNumber || "-";
 
+    // กรณีอยู่ในโหมดแก้ไขรายการเดิมในตะกร้า
+    if (editingItemId) {
+    const duplicateItem = cart.find(
+        (item) =>
+        item.id !== editingItemId &&
+        item.styleId === currentStyle.id &&
+        item.size === selectedSize &&
+        item.name === cleanName &&
+        item.number === cleanNumber
+    );
+
+    if (duplicateItem) {
+        // หากแก้ไขแล้วตรงกับรายการอื่นที่มีอยู่แล้ว ให้รวมจำนวนเข้าด้วยกัน
+        setCart(
+        cart
+            .filter((item) => item.id !== editingItemId)
+            .map((item) =>
+            item.id === duplicateItem.id
+                ? { ...item, qty: item.qty + quantity }
+                : item
+            )
+        );
+    } else {
+        setCart(
+        cart.map((item) =>
+            item.id === editingItemId
+            ? {
+                ...item,
+                styleId: currentStyle.id,
+                style: currentStyle.name,
+                shortStyle: currentStyle.shortName,
+                colorHex: currentStyle.colorHex,
+                size: selectedSize,
+                name: cleanName,
+                number: cleanNumber,
+                qty: quantity,
+                unitPrice: currentUnitPrice,
+                }
+            : item
+        )
+        );
+    }
+
+    resetItemForm();
+    return;
+    }
+
+    // กรณีเพิ่มรายการใหม่ลงตะกร้า
     const existingIndex = cart.findIndex(
     (item) =>
         item.styleId === currentStyle.id &&
@@ -180,16 +253,21 @@ const handleAddToCart = (e) => {
     ]);
     }
 
-    setCustomName("");
-    setCustomNumber("");
-    setQuantity(1);
+    resetItemForm();
 };
 
 const handleRemoveCartItem = (id) => {
+    if (editingItemId === id) {
+    resetItemForm();
+    }
     setCart(cart.filter((item) => item.id !== id));
 };
 
 const handleUpdateCartQty = (id, delta) => {
+    const target = cart.find((item) => item.id === id);
+    if (target && target.qty + delta <= 0 && editingItemId === id) {
+    resetItemForm();
+    }
     setCart(
     cart
         .map((item) =>
@@ -205,6 +283,9 @@ const goToStep2 = () => {
     if (cart.length === 0) {
     setStepError("กรุณาเพิ่มเสื้อลงในตะกร้าอย่างน้อย 1 ตัวก่อนดำเนินการต่อ");
     return;
+    }
+    if (editingItemId) {
+    resetItemForm();
     }
     setMobileCartOpen(false);
     setStep(2);
@@ -514,6 +595,7 @@ if (receiptData) {
                 setReceiptData(null);
                 setStep(1);
                 setCart([]);
+                resetItemForm();
                 setSlipFile(null);
                 setSlipPreview("");
             }}
@@ -542,66 +624,89 @@ const renderCartItemsList = () => {
 
     return (
     <div className="max-h-72 divide-y divide-brand-sand/70 overflow-y-auto pr-1">
-        {cart.map((item) => (
-        <div
+        {cart.map((item) => {
+        const isEditingThis = editingItemId === item.id;
+        return (
+            <div
             key={item.id}
-            className="flex items-start justify-between gap-3 py-3"
-        >
+            className={`flex items-start justify-between gap-3 py-3 transition-colors ${
+                isEditingThis ? "bg-brand-cream/80 px-2 -mx-2 rounded" : ""
+            }`}
+            >
             <div className="flex items-start gap-2.5">
-            <span
+                <span
                 className="mt-1 h-3.5 w-3.5 shrink-0 rounded-full border border-brand-dark/30"
                 style={{ backgroundColor: item.colorHex }}
-            />
-            <div>
-                <p className="text-xs font-bold text-brand-dark">
-                {item.style} ({item.size})
-                </p>
+                />
+                <div>
+                <div className="flex items-center gap-1.5">
+                    <p className="text-xs font-bold text-brand-dark">
+                    {item.style} ({item.size})
+                    </p>
+                    {isEditingThis && (
+                    <span className="bg-brand-accent px-1.5 py-0.5 text-[9px] font-semibold text-brand-cream uppercase">
+                        กำลังแก้ไข
+                    </span>
+                    )}
+                </div>
                 <p className="mt-0.5 text-[11px] text-brand-dark/75">
-                ชื่อ: {item.name} • เบอร์: {item.number}
+                    ชื่อ: {item.name} • เบอร์: {item.number}
                 </p>
                 {step === 1 ? (
-                <div className="mt-1.5 flex items-center gap-2">
-                    <div className="flex items-center border border-brand-sand">
-                    <button
+                    <div className="mt-1.5 flex items-center gap-2">
+                    <div className="flex items-center border border-brand-sand bg-white">
+                        <button
                         type="button"
                         onClick={() => handleUpdateCartQty(item.id, -1)}
                         className="px-2 py-0.5 text-[11px] font-bold hover:bg-brand-cream cursor-pointer"
-                    >
+                        >
                         −
-                    </button>
-                    <span className="px-2 text-[11px] font-semibold">
+                        </button>
+                        <span className="px-2 text-[11px] font-semibold">
                         {item.qty}
-                    </span>
-                    <button
+                        </span>
+                        <button
                         type="button"
                         onClick={() => handleUpdateCartQty(item.id, 1)}
                         className="px-2 py-0.5 text-[11px] font-bold hover:bg-brand-cream cursor-pointer"
-                    >
+                        >
                         +
+                        </button>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => handleStartEditItem(item)}
+                        className="inline-flex items-center gap-1 rounded border border-brand-sand bg-white px-2 py-0.5 text-[11px] font-medium text-brand-dark hover:border-brand-accent hover:text-brand-accent cursor-pointer"
+                        title="แก้ไขรายการนี้"
+                    >
+                        <Pencil className="h-3 w-3" />
+                        <span>แก้ไข</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => handleRemoveCartItem(item.id)}
+                        className="p-0.5 text-brand-dark/40 hover:text-red-600 cursor-pointer"
+                        title="ลบรายการ"
+                    >
+                        <Trash2 className="h-3.5 w-3.5" />
                     </button>
                     </div>
-                    <button
-                    type="button"
-                    onClick={() => handleRemoveCartItem(item.id)}
-                    className="text-brand-dark/40 hover:text-red-600 cursor-pointer"
-                    title="ลบรายการ"
-                    >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                </div>
                 ) : (
-                <p className="mt-0.5 text-[11px] text-brand-dark/65">
+                    <p className="mt-0.5 text-[11px] text-brand-dark/65">
                     จำนวน {item.qty} ตัว (฿{item.unitPrice}/ตัว)
-                </p>
+                    </p>
                 )}
-            </div>
+                </div>
             </div>
 
             <span className="text-xs font-bold text-brand-dark">
-            ฿{(item.unitPrice * item.qty).toLocaleString()}
+                ฿{(item.unitPrice * item.qty).toLocaleString()}
             </span>
-        </div>
-        ))}
+            </div>
+        );
+        })}
     </div>
     );
 };
@@ -678,15 +783,23 @@ return (
         {step === 1 && (
             <form
             onSubmit={handleAddToCart}
-            className="border border-brand-sand bg-white p-5 shadow-xs sm:p-7"
+            className={`border bg-white p-5 shadow-xs sm:p-7 transition-colors ${
+                editingItemId
+                ? "border-brand-accent ring-1 ring-brand-accent/40"
+                : "border-brand-sand"
+            }`}
             >
             <div className="flex items-center justify-between border-b border-brand-sand pb-3.5">
                 <div>
                 <span className="text-[10px] font-semibold tracking-[0.2em] text-brand-accent uppercase">
-                    STEP 01 OF 03
+                    {editingItemId
+                    ? "EDITING CART ITEM • แก้ไขรายการในตะกร้า"
+                    : "STEP 01 OF 03"}
                 </span>
                 <h2 className="text-lg font-bold text-brand-dark sm:text-xl">
-                    เลือกแบบเสื้อและการสกรีน
+                    {editingItemId
+                    ? "แก้ไขแบบเสื้อและการสกรีน"
+                    : "เลือกแบบเสื้อและการสกรีน"}
                 </h2>
                 </div>
                 <span className="font-serif text-2xl font-bold text-brand-accent">
@@ -852,14 +965,35 @@ return (
                 </p>
                 )}
 
+                {editingItemId ? (
+                <div className="flex flex-col gap-2.5 sm:flex-row">
+                    <button
+                    type="button"
+                    onClick={resetItemForm}
+                    className="flex items-center justify-center gap-1.5 border border-brand-dark px-5 py-3.5 text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase transition-colors hover:bg-brand-cream cursor-pointer"
+                    >
+                    <X className="h-4 w-4" />
+                    ยกเลิก
+                    </button>
+                    <button
+                    type="submit"
+                    className="flex flex-1 items-center justify-center gap-2 bg-brand-accent py-3.5 text-xs font-semibold tracking-[0.18em] text-brand-cream uppercase transition-colors hover:bg-brand-accent-hover cursor-pointer"
+                    >
+                    <Check className="h-4 w-4" />
+                    บันทึกการแก้ไข (฿
+                    {(currentUnitPrice * quantity).toLocaleString()})
+                    </button>
+                </div>
+                ) : (
                 <button
-                type="submit"
-                className="flex w-full items-center justify-center gap-2 bg-brand-dark py-3.5 text-xs font-semibold tracking-[0.2em] text-brand-cream uppercase transition-colors hover:bg-brand-accent cursor-pointer"
+                    type="submit"
+                    className="flex w-full items-center justify-center gap-2 bg-brand-dark py-3.5 text-xs font-semibold tracking-[0.2em] text-brand-cream uppercase transition-colors hover:bg-brand-accent cursor-pointer"
                 >
-                <Plus className="h-4 w-4" />
-                เพิ่มลงตะกร้า (฿
-                {(currentUnitPrice * quantity).toLocaleString()})
+                    <Plus className="h-4 w-4" />
+                    เพิ่มลงตะกร้า (฿
+                    {(currentUnitPrice * quantity).toLocaleString()})
                 </button>
+                )}
             </div>
             </form>
         )}
@@ -1208,7 +1342,10 @@ return (
             {step === 1 && cart.length > 0 && (
             <button
                 type="button"
-                onClick={() => setCart([])}
+                onClick={() => {
+                resetItemForm();
+                setCart([]);
+                }}
                 className="text-xs text-brand-dark/60 hover:text-red-600 cursor-pointer"
             >
                 ล้างตะกร้า
@@ -1298,7 +1435,10 @@ return (
                 {step === 1 && cart.length > 0 && (
                 <button
                     type="button"
-                    onClick={() => setCart([])}
+                    onClick={() => {
+                    resetItemForm();
+                    setCart([]);
+                    }}
                     className="text-xs text-brand-dark/60 hover:text-red-600 cursor-pointer"
                 >
                     ล้างตะกร้า
