@@ -2,6 +2,7 @@ import { useState } from "react";
 import Navbar from "./components/Navbar";
 import HomePage from "./pages/HomePage";
 import OrderPage from "./pages/OrderPage";
+import TrackPage from "./pages/TrackPage";
 import { CLUB_INFO } from "./data/products";
 
 export default function App() {
@@ -22,11 +23,7 @@ export default function App() {
         {activePage !== "home" && (
           <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:py-12">
             {activePage === "order" && <OrderPage onNavigate={handleNavigate} />}
-            {activePage === "track" && (
-              <div className="rounded-2xl border border-brand-sand bg-white/80 p-8 text-center shadow-sm">
-                Track Page (กำลังจะสร้างใน Step 5)
-              </div>
-            )}
+            {activePage === "track" && <TrackPage onNavigate={handleNavigate} />}
             {activePage === "about" && (
               <div className="rounded-2xl border border-brand-sand bg-white/80 p-8 text-center shadow-sm">
                 About Page (กำลังจะสร้างใน Step 6)
