@@ -80,10 +80,10 @@ accountName: "ชื่อบัญชี ชมรม KWOLF KMITL", // <--- ช
 };
 
 export const CLUB_INFO = {
-name: "KWOLF CLUB KMITL",
+name: "ROOM K",
 igHandle: "@kwolf_gangster",
 igUrl: "https://www.instagram.com/kwolf_gangster/",
-pickupLocation: "ลานกิจกรรม / อาคารเรียนรวม สจล. (KMITL)",
+pickupLocation: "อาคารเรียน 12 ชั้น (ตึกโหล) คณะวิศวกรรมศาสตร์ สจล. (KMITL)",
 };
 
 export const FAQ_ITEMS = [
