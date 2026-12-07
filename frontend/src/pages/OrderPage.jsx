@@ -17,6 +17,10 @@ Truck,
 Loader2,
 Receipt,
 Search,
+ArrowRight,
+ArrowLeft,
+ChevronUp,
+X,
 } from "lucide-react";
 import {
 SHIRT_PRICE,
@@ -30,7 +34,16 @@ CLUB_INFO,
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
+const CHECKOUT_STEPS = [
+{ id: 1, label: "เลือกเสื้อ", sub: "01" },
+{ id: 2, label: "ข้อมูลผู้สั่ง", sub: "02" },
+{ id: 3, label: "ชำระเงิน", sub: "03" },
+];
+
 export default function OrderPage({ onNavigate }) {
+// สถานะ Step ปัจจุบัน (1 | 2 | 3)
+const [step, setStep] = useState(1);
+
 // 1. สถานะตัวเลือกเสื้อปัจจุบัน
 const [selectedStyleId, setSelectedStyleId] = useState(SHIRT_STYLES[0].id);
 const [selectedSize, setSelectedSize] = useState("M");
@@ -39,8 +52,9 @@ const [customNumber, setCustomNumber] = useState("");
 const [quantity, setQuantity] = useState(1);
 const [itemError, setItemError] = useState("");
 
-// 2. ตะกร้าสินค้า
+// 2. ตะกร้าสินค้า & Drawer บนมือถือ
 const [cart, setCart] = useState([]);
+const [mobileCartOpen, setMobileCartOpen] = useState(false);
 
 // 3. ข้อมูลผู้สั่งซื้อ
 const [studentId, setStudentId] = useState("");
@@ -49,6 +63,7 @@ const [phone, setPhone] = useState("");
 const [email, setEmail] = useState("");
 const [deliveryMethod, setDeliveryMethod] = useState("pickup"); // "pickup" | "shipping"
 const [shippingAddress, setShippingAddress] = useState("");
+const [stepError, setStepError] = useState("");
 
 // 4. การชำระเงิน & สลิป
 const [qrDataUrl, setQrDataUrl] = useState("");
@@ -69,6 +84,7 @@ const currentSizeObj =
     SHIRT_SIZES.find((s) => s.label === selectedSize) || SHIRT_SIZES[0];
 const currentUnitPrice = SHIRT_PRICE + currentSizeObj.extraPrice;
 
+const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
 const subtotalPrice = cart.reduce(
     (sum, item) => sum + item.unitPrice * item.qty,
     0
@@ -90,7 +106,7 @@ useEffect(() => {
         amount: totalPrice,
         });
         const url = await QRCode.toDataURL(payload, {
-        width: 320,
+        width: 340,
         margin: 2,
         color: {
             dark: "#1E1C1A",
@@ -113,6 +129,7 @@ useEffect(() => {
 const handleAddToCart = (e) => {
     e.preventDefault();
     setItemError("");
+    setStepError("");
 
     const trimmedNumber = customNumber.trim();
     if (trimmedNumber !== "" && !/^\d{1,3}$/.test(trimmedNumber)) {
@@ -177,6 +194,56 @@ const handleUpdateCartQty = (id, delta) => {
     );
 };
 
+// เปลี่ยน Step พร้อม Validation
+const goToStep2 = () => {
+    setStepError("");
+    if (cart.length === 0) {
+    setStepError("กรุณาเพิ่มเสื้อลงในตะกร้าอย่างน้อย 1 ตัวก่อนดำเนินการต่อ");
+    return;
+    }
+    setMobileCartOpen(false);
+    setStep(2);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+const goToStep3 = (e) => {
+    e.preventDefault();
+    setStepError("");
+
+    const cleanStudentId = studentId.trim();
+    if (
+        cleanStudentId !== "-" &&
+        !/^\d{8}$/.test(cleanStudentId)
+    ) {
+        setStepError(
+            "รหัสนักศึกษาต้องเป็นตัวเลข 8 หลัก (กรณีบุคคลทั่วไปให้เว้นว่างหรือใส่ -)"
+        );
+        return;
+    }
+    const cleanPhone = phone.replace(/[\s-]/g, "").trim();
+    const cleanEmail = email.trim();
+    if (fullName.trim().length < 2) {
+    setStepError("กรุณากรอกชื่อ–นามสกุลให้ครบถ้วน");
+    return;
+    }
+    if (!/^0[689]\d{8}$/.test(cleanPhone)) {
+    setStepError("เบอร์โทรศัพท์ไม่ถูกต้อง (ต้องเป็นเบอร์มือถือ 10 หลัก ขึ้นต้นด้วย 06, 08 หรือ 09)");
+    return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    setStepError("รูปแบบอีเมลไม่ถูกต้อง");
+    return;
+    }
+    if (deliveryMethod === "shipping" && shippingAddress.trim().length < 10) {
+    setStepError("กรุณากรอกที่อยู่สำหรับจัดส่งพัสดุให้ครบถ้วน (อย่างน้อย 10 ตัวอักษร)");
+    return;
+    }
+
+    setMobileCartOpen(false);
+    setStep(3);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
 // จัดการอัปโหลดรูปสลิป
 const handleSlipChange = (e) => {
     const file = e.target.files?.[0];
@@ -198,31 +265,6 @@ const handleSubmitOrder = async (e) => {
     e.preventDefault();
     setSubmitError("");
 
-    if (cart.length === 0) {
-    setSubmitError("กรุณาเพิ่มรายการเสื้อลงในตะกร้าอย่างน้อย 1 ตัว");
-    return;
-    }
-
-    const cleanStudentId = studentId.trim();
-    const cleanPhone = phone.replace(/[\s-]/g, "").trim();
-    const cleanEmail = email.trim();
-
-    if (!/^\d{8}$/.test(cleanStudentId)) {
-    setSubmitError("รหัสนักศึกษาต้องเป็นตัวเลข 8 หลัก (เช่น 67010123)");
-    return;
-    }
-    if (!/^0[689]\d{8}$/.test(cleanPhone)) {
-    setSubmitError("เบอร์โทรศัพท์ไม่ถูกต้อง (ต้องเป็นเบอร์มือถือ 10 หลัก ขึ้นต้นด้วย 06, 08 หรือ 09)");
-    return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-    setSubmitError("รูปแบบอีเมลไม่ถูกต้อง");
-    return;
-    }
-    if (deliveryMethod === "shipping" && shippingAddress.trim().length < 10) {
-    setSubmitError("กรุณากรอกที่อยู่สำหรับจัดส่งพัสดุให้ครบถ้วน (อย่างน้อย 10 ตัวอักษร)");
-    return;
-    }
     if (!slipFile) {
     setSubmitError("กรุณาอัปโหลดรูปสลิปการโอนเงิน");
     return;
@@ -236,11 +278,12 @@ const handleSubmitOrder = async (e) => {
     qty: item.qty,
     }));
 
+    const finalStudentId = studentId.trim() || "-";
     const formData = new FormData();
-    formData.append("student_id", cleanStudentId);
+    formData.append("student_id", finalStudentId);
     formData.append("full_name", fullName.trim());
-    formData.append("phone", cleanPhone);
-    formData.append("email", cleanEmail);
+    formData.append("phone", phone.replace(/[\s-]/g, "").trim());
+    formData.append("email", email.trim());
     formData.append("delivery_method", deliveryMethod);
     formData.append(
     "shipping_address",
@@ -402,6 +445,7 @@ if (receiptData) {
             <button
             onClick={() => {
                 setReceiptData(null);
+                setStep(1);
                 setCart([]);
                 setSlipFile(null);
                 setSlipPreview("");
@@ -417,577 +461,854 @@ if (receiptData) {
     );
 }
 
+// ส่วนแสดงรายการสินค้าในตะกร้า (ใช้ร่วมกันทั้ง Desktop Sidebar และ Mobile Drawer)
+const renderCartItemsList = () => {
+    if (cart.length === 0) {
+    return (
+        <div className="py-8 text-center text-xs leading-relaxed text-brand-dark/60">
+        ยังไม่มีสินค้าในตะกร้า
+        <br />
+        เลือกสีและไซส์เสื้อแล้วกด &ldquo;เพิ่มลงตะกร้า&rdquo;
+        </div>
+    );
+    }
+
+    return (
+    <div className="max-h-72 divide-y divide-brand-sand/70 overflow-y-auto pr-1">
+        {cart.map((item) => (
+        <div
+            key={item.id}
+            className="flex items-start justify-between gap-3 py-3"
+        >
+            <div className="flex items-start gap-2.5">
+            <span
+                className="mt-1 h-3.5 w-3.5 shrink-0 rounded-full border border-brand-dark/30"
+                style={{ backgroundColor: item.colorHex }}
+            />
+            <div>
+                <p className="text-xs font-bold text-brand-dark">
+                {item.style} ({item.size})
+                </p>
+                <p className="mt-0.5 text-[11px] text-brand-dark/75">
+                ชื่อ: {item.name} • เบอร์: {item.number}
+                </p>
+                {step === 1 ? (
+                <div className="mt-1.5 flex items-center gap-2">
+                    <div className="flex items-center border border-brand-sand">
+                    <button
+                        type="button"
+                        onClick={() => handleUpdateCartQty(item.id, -1)}
+                        className="px-2 py-0.5 text-[11px] font-bold hover:bg-brand-cream cursor-pointer"
+                    >
+                        −
+                    </button>
+                    <span className="px-2 text-[11px] font-semibold">
+                        {item.qty}
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => handleUpdateCartQty(item.id, 1)}
+                        className="px-2 py-0.5 text-[11px] font-bold hover:bg-brand-cream cursor-pointer"
+                    >
+                        +
+                    </button>
+                    </div>
+                    <button
+                    type="button"
+                    onClick={() => handleRemoveCartItem(item.id)}
+                    className="text-brand-dark/40 hover:text-red-600 cursor-pointer"
+                    title="ลบรายการ"
+                    >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                </div>
+                ) : (
+                <p className="mt-0.5 text-[11px] text-brand-dark/65">
+                    จำนวน {item.qty} ตัว (฿{item.unitPrice}/ตัว)
+                </p>
+                )}
+            </div>
+            </div>
+
+            <span className="text-xs font-bold text-brand-dark">
+            ฿{(item.unitPrice * item.qty).toLocaleString()}
+            </span>
+        </div>
+        ))}
+    </div>
+    );
+};
+
 // =========================================================
-// หน้าฟอร์มสั่งซื้อหลัก (2 คอลัมน์: ซ้ายเลือกสินค้า / ขวาตะกร้า+ชำระเงิน)
+// 3-STEP CHECKOUT WIZARD (COMPACT HEADER + MOBILE STICKY BAR)
 // =========================================================
 return (
-    <div className="space-y-8 pb-12">
-    <div className="border-b border-brand-sand pb-6">
-        <p className="text-xs font-semibold tracking-[0.25em] text-brand-accent uppercase">
-        PRE-ORDER CHECKOUT • KWOLF KMITL
+    <div className="space-y-5 pb-28 lg:pb-12">
+    {/* Compact Header + 3-Step Progress Bar ในแถวเดียว */}
+    <div className="flex flex-col justify-between gap-4 border-b border-brand-sand pb-4 md:flex-row md:items-center">
+        <div>
+        <p className="text-[10px] font-semibold tracking-[0.22em] text-brand-accent uppercase">
+            KWOLF KMITL • PRE-ORDER
         </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-brand-dark sm:text-4xl">
-        สั่งพรีออเดอร์เสื้อชมรม
+        <h1 className="text-2xl font-bold tracking-tight text-brand-dark sm:text-3xl">
+            สั่ง Pre-Order เสื้อ
         </h1>
-        <p className="mt-1 text-sm font-light text-brand-dark/80">
-        เลือกสี ไซส์ และระบุข้อความสกรีนด้านหลัง จากนั้นตรวจสอบยอดโอนผ่าน QR พร้อมเพย์และอัปโหลดสลิปเพื่อยืนยันออเดอร์
-        </p>
+        </div>
+
+        {/* Step Indicator แบบกะทัดรัด */}
+        <div className="grid grid-cols-3 gap-2 sm:w-96 sm:gap-3">
+        {CHECKOUT_STEPS.map((s) => {
+            const isCurrent = step === s.id;
+            const isCompleted = step > s.id;
+            return (
+            <div
+                key={s.id}
+                className={`border-b-2 pb-1.5 transition-colors ${
+                isCurrent
+                    ? "border-brand-accent"
+                    : isCompleted
+                    ? "border-brand-dark"
+                    : "border-brand-sand"
+                }`}
+            >
+                <div className="flex items-center gap-1.5">
+                <span
+                    className={`flex h-4 w-4 items-center justify-center text-[10px] font-bold ${
+                    isCurrent
+                        ? "bg-brand-accent text-brand-cream"
+                        : isCompleted
+                        ? "bg-brand-dark text-brand-cream"
+                        : "bg-brand-sand/70 text-brand-dark/60"
+                    }`}
+                >
+                    {isCompleted ? <Check className="h-2.5 w-2.5" /> : s.id}
+                </span>
+                <span
+                    className={`truncate text-xs font-semibold ${
+                    isCurrent || isCompleted
+                        ? "text-brand-dark"
+                        : "text-brand-dark/45"
+                    }`}
+                >
+                    {s.label}
+                </span>
+                </div>
+            </div>
+            );
+        })}
+        </div>
     </div>
 
-    <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
-        {/* คอลัมน์ซ้าย (7 ส่วน): ตัวเลือกเสื้อ + ตะกร้าสินค้า */}
-        <div className="space-y-8 lg:col-span-7">
-        <form
+    {/* โครงสร้าง 2 คอลัมน์: ซ้ายฟอร์มหลัก / ขวา Desktop Sticky Summary */}
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+        {/* =====================================================
+            พื้นที่หลักฝั่งซ้าย (7 ส่วน) เปลี่ยนตาม Step 1 -> 2 -> 3
+        ===================================================== */}
+        <div className="lg:col-span-7">
+        {/* ---------------------------------------------------
+            STEP 1: เลือกสี ไซส์ สกรีนชื่อ-เบอร์ & เพิ่มลงตะกร้า
+        --------------------------------------------------- */}
+        {step === 1 && (
+            <form
             onSubmit={handleAddToCart}
-            className="border border-brand-sand bg-white p-6 shadow-xs sm:p-8"
-        >
-            <div className="flex items-center justify-between border-b border-brand-sand pb-4">
-            <div>
-                <span className="text-[11px] font-semibold tracking-[0.2em] text-brand-accent uppercase">
-                STEP 01 • CUSTOMIZE JERSEY
+            className="border border-brand-sand bg-white p-5 shadow-xs sm:p-7"
+            >
+            <div className="flex items-center justify-between border-b border-brand-sand pb-3.5">
+                <div>
+                <span className="text-[10px] font-semibold tracking-[0.2em] text-brand-accent uppercase">
+                    STEP 01 OF 03
                 </span>
-                <h2 className="mt-1 text-xl font-bold text-brand-dark">
-                เลือกแบบเสื้อและการสกรีน
+                <h2 className="text-lg font-bold text-brand-dark sm:text-xl">
+                    เลือกแบบเสื้อและการสกรีน
                 </h2>
-            </div>
-            <span className="font-serif text-2xl font-bold text-brand-accent">
+                </div>
+                <span className="font-serif text-2xl font-bold text-brand-accent">
                 ฿{currentUnitPrice}
-            </span>
+                </span>
             </div>
 
-            <div className="mt-6 space-y-6">
-            {/* 1. เลือกสีเสื้อ */}
-            <div>
+            <div className="mt-5 space-y-5">
+                {/* 1. เลือกสีเสื้อ */}
+                <div>
                 <label className="block text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase">
-                1. เลือกสีเสื้อ (Colorway)
+                    1. เลือกสีเสื้อ (Colorway)
                 </label>
-                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {SHIRT_STYLES.map((style) => {
+                <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    {SHIRT_STYLES.map((style) => {
                     const active = style.id === selectedStyleId;
                     return (
-                    <button
+                        <button
                         type="button"
                         key={style.id}
                         onClick={() => setSelectedStyleId(style.id)}
                         className={`flex items-center gap-3 border p-3 text-left transition-all cursor-pointer ${
-                        active
+                            active
                             ? "border-brand-accent bg-brand-cream ring-1 ring-brand-accent"
                             : "border-brand-sand bg-white hover:border-brand-dark/40"
                         }`}
-                    >
+                        >
                         <span
-                        className="h-6 w-6 shrink-0 rounded-full border border-brand-dark/25"
-                        style={{ backgroundColor: style.colorHex }}
+                            className="h-5 w-5 shrink-0 rounded-full border border-brand-dark/25"
+                            style={{ backgroundColor: style.colorHex }}
                         />
                         <span className="text-xs font-semibold text-brand-dark">
-                        {style.shortName}
+                            {style.shortName}
                         </span>
-                    </button>
+                        </button>
                     );
-                })}
+                    })}
                 </div>
-            </div>
+                </div>
 
-            {/* 2. เลือกไซส์เสื้อ */}
-            <div>
+                {/* 2. เลือกไซส์เสื้อ */}
+                <div>
                 <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase">
+                    <label className="block text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase">
                     2. เลือกไซส์ (Size)
-                </label>
-                <span className="text-xs text-brand-dark/70">
+                    </label>
+                    <span className="text-xs text-brand-dark/70">
                     รอบอก {currentSizeObj.chest} • ยาว {currentSizeObj.length}
-                </span>
+                    </span>
                 </div>
 
-                <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-7">
-                {SHIRT_SIZES.map((s) => {
+                <div className="mt-2.5 grid grid-cols-4 gap-2 sm:grid-cols-7">
+                    {SHIRT_SIZES.map((s) => {
                     const active = s.label === selectedSize;
                     return (
-                    <button
+                        <button
                         type="button"
                         key={s.label}
                         onClick={() => setSelectedSize(s.label)}
-                        className={`flex flex-col items-center justify-center border py-2.5 text-xs transition-all cursor-pointer ${
-                        active
+                        className={`flex flex-col items-center justify-center border py-2 text-xs transition-all cursor-pointer ${
+                            active
                             ? "border-brand-dark bg-brand-dark text-brand-cream font-bold"
                             : "border-brand-sand bg-white text-brand-dark hover:border-brand-dark"
                         }`}
-                    >
+                        >
                         <span>{s.label}</span>
                         {s.extraPrice > 0 && (
-                        <span
+                            <span
                             className={`text-[10px] ${
-                            active ? "text-brand-sand" : "text-brand-accent"
+                                active ? "text-brand-sand" : "text-brand-accent"
                             }`}
-                        >
+                            >
                             +฿{s.extraPrice}
-                        </span>
+                            </span>
                         )}
-                    </button>
+                        </button>
                     );
-                })}
+                    })}
                 </div>
-            </div>
+                </div>
 
-            {/* 3. ชื่อและเบอร์สกรีนด้านหลัง */}
-            <div className="space-y-4 border-t border-brand-sand/70 pt-5">
+                {/* 3. ชื่อและเบอร์สกรีนด้านหลัง */}
+                <div className="space-y-4 border-t border-brand-sand/70 pt-4">
                 <div>
-                <label className="block text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase">
+                    <label className="block text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase">
                     3. ชื่อสกรีนด้านหลัง (เว้นว่างได้)
-                </label>
-                <input
+                    </label>
+                    <input
                     type="text"
                     value={customName}
                     onChange={(e) => setCustomName(e.target.value)}
                     placeholder={CUSTOMIZATION_CONFIG.namePlaceholder}
-                    className="mt-2 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-brand-dark/40 focus:border-brand-accent focus:bg-white focus:outline-none"
-                />
-                {customName.trim().length >
+                    className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-brand-dark/40 focus:border-brand-accent focus:bg-white focus:outline-none"
+                    />
+                    {customName.trim().length >
                     CUSTOMIZATION_CONFIG.recommendedNameMaxLength && (
                     <p className="mt-1 text-xs text-amber-700">
-                    * ชื่อยาวเกิน {CUSTOMIZATION_CONFIG.recommendedNameMaxLength} ตัวอักษร ตัวอักษรบนเสื้อจริงอาจถูกบีบให้แคบลง
+                        * ชื่อยาวเกิน {CUSTOMIZATION_CONFIG.recommendedNameMaxLength} ตัวอักษร ตัวอักษรบนเสื้อจริงอาจถูกบีบให้แคบลง
                     </p>
+                    )}
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                    <label className="block text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase">
+                        4. หมายเลขด้านหลัง (สูงสุด 3 หลัก)
+                    </label>
+                    <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={3}
+                        value={customNumber}
+                        onChange={(e) => setCustomNumber(e.target.value)}
+                        placeholder={CUSTOMIZATION_CONFIG.numberPlaceholder}
+                        className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-brand-dark/40 focus:border-brand-accent focus:bg-white focus:outline-none"
+                    />
+                    </div>
+
+                    <div>
+                    <label className="block text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase">
+                        5. จำนวน (ตัว)
+                    </label>
+                    <div className="mt-1.5 flex items-center border border-brand-sand bg-white">
+                        <button
+                        type="button"
+                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                        className="px-4 py-2.5 text-sm font-bold text-brand-dark hover:bg-brand-cream cursor-pointer"
+                        >
+                        −
+                        </button>
+                        <span className="flex-1 text-center text-sm font-semibold">
+                        {quantity}
+                        </span>
+                        <button
+                        type="button"
+                        onClick={() => setQuantity(quantity + 1)}
+                        className="px-4 py-2.5 text-sm font-bold text-brand-dark hover:bg-brand-cream cursor-pointer"
+                        >
+                        +
+                        </button>
+                    </div>
+                    </div>
+                </div>
+
+                {CUSTOMIZATION_CONFIG.fontDisclaimer && (
+                    <div className="flex items-start gap-2.5 border-l-2 border-brand-accent bg-brand-cream p-3 text-xs leading-relaxed text-brand-dark/90">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" />
+                    <p>{CUSTOMIZATION_CONFIG.fontDisclaimer}</p>
+                    </div>
                 )}
+                </div>
+
+                {itemError && (
+                <p className="text-xs font-medium text-red-600">{itemError}</p>
+                )}
+
+                <button
+                type="submit"
+                className="flex w-full items-center justify-center gap-2 bg-brand-dark py-3.5 text-xs font-semibold tracking-[0.2em] text-brand-cream uppercase transition-colors hover:bg-brand-accent cursor-pointer"
+                >
+                <Plus className="h-4 w-4" />
+                เพิ่มลงตะกร้า (฿{(currentUnitPrice * quantity).toLocaleString()})
+                </button>
+            </div>
+            </form>
+        )}
+
+        {/* ---------------------------------------------------
+            STEP 2: ข้อมูลผู้สั่งซื้อ & ช่องทางรับสินค้า
+        --------------------------------------------------- */}
+        {step === 2 && (
+            <form
+            onSubmit={goToStep3}
+            className="space-y-5 border border-brand-sand bg-white p-5 shadow-xs sm:p-7"
+            >
+            <div className="border-b border-brand-sand pb-3.5">
+                <span className="text-[10px] font-semibold tracking-[0.2em] text-brand-accent uppercase">
+                STEP 02 OF 03
+                </span>
+                <h2 className="text-lg font-bold text-brand-dark sm:text-xl">
+                ข้อมูลผู้สั่งซื้อ & ช่องทางการรับสินค้า
+                </h2>
+            </div>
+
+            <div className="space-y-4">
+                <div>
+                <label className="block text-xs font-semibold text-brand-dark">
+                    รหัสนักศึกษา สจล. * {" "}
+                    <span className="font-normal text-brand-dark/60">
+                    (บุคคลทั่วไปใส่ -)
+                    </span>
+                </label>
+                <input
+                    required
+                    type="text"
+                    maxLength={8}
+                    value={studentId}
+                    onChange={(e) => setStudentId(e.target.value)}
+                    placeholder="เช่น 67010123 (กรณีไม่มีให้ใส่ -)"
+                    className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm focus:border-brand-accent focus:bg-white focus:outline-none"
+                />
+                </div>
+
+                <div>
+                <label className="block text-xs font-semibold text-brand-dark">
+                    ชื่อ–นามสกุล *
+                </label>
+                <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="กรอกชื่อ-นามสกุลจริง"
+                    className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm focus:border-brand-accent focus:bg-white focus:outline-none"
+                />
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                    <label className="block text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase">
-                    4. หมายเลขด้านหลัง (สูงสุด 3 หลัก)
+                    <label className="block text-xs font-semibold text-brand-dark">
+                    เบอร์โทรศัพท์ (10 หลัก) *
                     </label>
                     <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={3}
-                    value={customNumber}
-                    onChange={(e) => setCustomNumber(e.target.value)}
-                    placeholder={CUSTOMIZATION_CONFIG.numberPlaceholder}
-                    className="mt-2 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-brand-dark/40 focus:border-brand-accent focus:bg-white focus:outline-none"
+                    type="tel"
+                    maxLength={10}
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="08xxxxxxxx"
+                    className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm focus:border-brand-accent focus:bg-white focus:outline-none"
                     />
                 </div>
 
                 <div>
-                    <label className="block text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase">
-                    5. จำนวน (ตัว)
+                    <label className="block text-xs font-semibold text-brand-dark">
+                    อีเมล *
                     </label>
-                    <div className="mt-2 flex items-center border border-brand-sand bg-white">
-                    <button
-                        type="button"
-                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                        className="px-4 py-2.5 text-sm font-bold text-brand-dark hover:bg-brand-cream cursor-pointer"
-                    >
-                        −
-                    </button>
-                    <span className="flex-1 text-center text-sm font-semibold">
-                        {quantity}
-                    </span>
-                    <button
-                        type="button"
-                        onClick={() => setQuantity(quantity + 1)}
-                        className="px-4 py-2.5 text-sm font-bold text-brand-dark hover:bg-brand-cream cursor-pointer"
-                    >
-                        +
-                    </button>
-                    </div>
+                    <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="example@kmitl.ac.th"
+                    className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm focus:border-brand-accent focus:bg-white focus:outline-none"
+                    />
                 </div>
                 </div>
 
-                {CUSTOMIZATION_CONFIG.fontDisclaimer && (
-                <div className="flex items-start gap-2.5 border-l-2 border-brand-accent bg-brand-cream p-3.5 text-xs leading-relaxed text-brand-dark/90">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" />
-                    <p>{CUSTOMIZATION_CONFIG.fontDisclaimer}</p>
+                {/* วิธีการรับสินค้า */}
+                <div className="pt-1">
+                <label className="block text-xs font-semibold text-brand-dark">
+                    ช่องทางการรับสินค้า *
+                </label>
+                <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <button
+                    type="button"
+                    onClick={() => setDeliveryMethod("pickup")}
+                    className={`flex flex-col items-start border p-3.5 text-left transition-all cursor-pointer ${
+                        deliveryMethod === "pickup"
+                        ? "border-brand-accent bg-brand-cream ring-1 ring-brand-accent"
+                        : "border-brand-sand bg-white"
+                    }`}
+                    >
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-brand-dark">
+                        <MapPin className="h-4 w-4 text-brand-accent" />
+                        นัดรับที่ KMITL
+                    </span>
+                    <span className="mt-1 text-xs text-brand-dark/70">
+                        ฟรีไม่มีค่าจัดส่ง
+                    </span>
+                    </button>
+
+                    <button
+                    type="button"
+                    onClick={() => setDeliveryMethod("shipping")}
+                    className={`flex flex-col items-start border p-3.5 text-left transition-all cursor-pointer ${
+                        deliveryMethod === "shipping"
+                        ? "border-brand-accent bg-brand-cream ring-1 ring-brand-accent"
+                        : "border-brand-sand bg-white"
+                    }`}
+                    >
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-brand-dark">
+                        <Truck className="h-4 w-4 text-brand-accent" />
+                        จัดส่งพัสดุ
+                    </span>
+                    <span className="mt-1 text-xs font-medium text-brand-accent">
+                        +฿{SHIPPING_FEE} เหมาจ่าย
+                    </span>
+                    </button>
                 </div>
+
+                {deliveryMethod === "pickup" ? (
+                    <p className="mt-2 text-xs text-brand-dark/75">
+                    จุดนัดรับ: {CLUB_INFO.pickupLocation}
+                    </p>
+                ) : (
+                    <div className="mt-3">
+                    <label className="block text-xs font-semibold text-brand-dark">
+                        ที่อยู่จัดส่งพัสดุ (พร้อมรหัสไปรษณีย์) *
+                    </label>
+                    <textarea
+                        rows={3}
+                        required
+                        value={shippingAddress}
+                        onChange={(e) => setShippingAddress(e.target.value)}
+                        placeholder="บ้านเลขที่, ซอย, ถนน, แขวง/ตำบล, เขต/อำเภอ, จังหวัด, รหัสไปรษณีย์"
+                        className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2 text-sm focus:border-brand-accent focus:bg-white focus:outline-none"
+                    />
+                    </div>
                 )}
+                </div>
             </div>
 
-            {itemError && (
-                <p className="text-xs font-medium text-red-600">{itemError}</p>
+            {stepError && (
+                <div className="flex items-start gap-2 border border-red-300 bg-red-50 p-3.5 text-xs text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>{stepError}</p>
+                </div>
             )}
 
-            <button
-                type="submit"
-                className="flex w-full items-center justify-center gap-2 bg-brand-dark py-3.5 text-xs font-semibold tracking-[0.2em] text-brand-cream uppercase transition-colors hover:bg-brand-accent cursor-pointer"
-            >
-                <Plus className="h-4 w-4" />
-                เพิ่มลงตะกร้า (฿{(currentUnitPrice * quantity).toLocaleString()})
-            </button>
-            </div>
-        </form>
+            <div className="flex flex-col gap-3 pt-2 sm:flex-row">
+                <button
+                type="button"
+                onClick={() => {
+                    setStepError("");
+                    setStep(1);
+                }}
+                className="flex items-center justify-center gap-2 border border-brand-dark px-6 py-3.5 text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase transition-colors hover:bg-brand-cream cursor-pointer"
+                >
+                <ArrowLeft className="h-4 w-4" />
+                ย้อนกลับไปแก้ไขเสื้อ
+                </button>
 
-        {/* รายการในตะกร้าสินค้า */}
-        <div className="border border-brand-sand bg-white p-6 shadow-xs sm:p-8">
-            <div className="flex items-center justify-between border-b border-brand-sand pb-4">
-            <div className="flex items-center gap-2">
-                <ShoppingBag className="h-5 w-5 text-brand-accent" />
-                <h2 className="text-lg font-bold text-brand-dark">
-                รายการในตะกร้า ({cart.reduce((s, i) => s + i.qty, 0)} ตัว)
+                <button
+                type="submit"
+                className="flex flex-1 items-center justify-center gap-2 bg-brand-dark py-3.5 text-xs font-semibold tracking-[0.18em] text-brand-cream uppercase transition-colors hover:bg-brand-accent cursor-pointer"
+                >
+                <span>ถัดไป: ชำระเงิน</span>
+                <ArrowRight className="h-4 w-4" />
+                </button>
+            </div>
+            </form>
+        )}
+
+        {/* ---------------------------------------------------
+            STEP 3: ชำระเงินผ่าน Dynamic QR & อัปโหลดสลิป
+        --------------------------------------------------- */}
+        {step === 3 && (
+            <form
+            onSubmit={handleSubmitOrder}
+            className="space-y-5 border border-brand-sand bg-white p-5 shadow-xs sm:p-7"
+            >
+            <div className="border-b border-brand-sand pb-3.5">
+                <span className="text-[10px] font-semibold tracking-[0.2em] text-brand-accent uppercase">
+                STEP 03 OF 03
+                </span>
+                <h2 className="text-lg font-bold text-brand-dark sm:text-xl">
+                ชำระเงินผ่าน QR พร้อมเพย์ & อัปโหลดสลิป
                 </h2>
             </div>
-            {cart.length > 0 && (
+
+            {/* กล่อง Dynamic PromptPay QR */}
+            <div className="border border-brand-sand bg-brand-cream/40 p-5 text-center">
+                <div className="flex items-center justify-center gap-1.5 text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase">
+                <QrCode className="h-4 w-4 text-brand-accent" />
+                สแกนจ่ายยอดสุทธิ ฿{totalPrice.toLocaleString()}
+                </div>
+
+                {qrDataUrl && (
+                <div className="mt-4 flex flex-col items-center">
+                    <div className="border border-brand-sand bg-white p-3 shadow-xs">
+                    <img
+                        src={qrDataUrl}
+                        alt="PromptPay QR Code"
+                        className="h-52 w-52 object-contain"
+                    />
+                    </div>
+                    <a
+                    href={qrDataUrl}
+                    download={`KWOLF-QR-${totalPrice}THB.png`}
+                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-brand-accent hover:underline"
+                    >
+                    <Download className="h-3.5 w-3.5" />
+                    บันทึกรูป QR Code ลงเครื่อง
+                    </a>
+                </div>
+                )}
+
+                <div className="mt-4 border-t border-brand-sand/80 pt-3 text-xs text-brand-dark/85">
+                <p className="font-semibold">{PAYMENT_INFO.bankName}</p>
+                <div className="mt-1 flex items-center justify-center gap-2">
+                    <span className="font-mono text-sm font-bold">
+                    {PAYMENT_INFO.accountNumber}
+                    </span>
+                    <button
+                    type="button"
+                    onClick={handleCopyAccount}
+                    className="inline-flex items-center gap-1 border border-brand-sand bg-white px-2 py-0.5 text-[11px] hover:bg-brand-cream cursor-pointer"
+                    >
+                    {copiedAccount ? (
+                        <>
+                        <Check className="h-3 w-3 text-emerald-600" />
+                        คัดลอกแล้ว
+                        </>
+                    ) : (
+                        <>
+                        <Copy className="h-3 w-3" />
+                        คัดลอก
+                        </>
+                    )}
+                    </button>
+                </div>
+                <p className="mt-1 text-brand-dark/70">
+                    {PAYMENT_INFO.accountName}
+                </p>
+                </div>
+            </div>
+
+            {/* อัปโหลดสลิป */}
+            <div>
+                <label className="block text-xs font-semibold text-brand-dark">
+                อัปโหลดสลิปการโอนเงิน *
+                </label>
+                <label className="mt-2 flex cursor-pointer flex-col items-center justify-center border border-dashed border-brand-dark/40 bg-brand-cream/30 p-6 text-center transition-colors hover:border-brand-accent hover:bg-brand-cream/70">
+                {slipPreview ? (
+                    <div className="space-y-2">
+                    <img
+                        src={slipPreview}
+                        alt="Slip Preview"
+                        className="mx-auto max-h-52 object-contain"
+                    />
+                    <p className="text-xs font-medium text-brand-accent">
+                        คลิกเพื่อเปลี่ยนรูปสลิป
+                    </p>
+                    </div>
+                ) : (
+                    <>
+                    <Upload className="h-7 w-7 text-brand-accent" />
+                    <span className="mt-2 text-xs font-medium text-brand-dark">
+                        คลิกเพื่อเลือกรูปสลิปจากเครื่อง
+                    </span>
+                    <span className="mt-0.5 text-[11px] text-brand-dark/60">
+                        รองรับไฟล์ JPG, PNG (ห้ามครอป QR ด้านล่างสลิป)
+                    </span>
+                    </>
+                )}
+                <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleSlipChange}
+                    className="hidden"
+                />
+                </label>
+            </div>
+
+            {submitError && (
+                <div className="flex items-start gap-2 border border-red-300 bg-red-50 p-3.5 text-xs text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>{submitError}</p>
+                </div>
+            )}
+
+            <div className="flex flex-col gap-3 pt-2 sm:flex-row">
                 <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                    setSubmitError("");
+                    setStep(2);
+                }}
+                className="flex items-center justify-center gap-2 border border-brand-dark px-6 py-4 text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase transition-colors hover:bg-brand-cream disabled:opacity-50 cursor-pointer"
+                >
+                <ArrowLeft className="h-4 w-4" />
+                ย้อนกลับ
+                </button>
+
+                <button
+                type="submit"
+                disabled={submitting}
+                className="flex flex-1 items-center justify-center gap-2 bg-brand-accent py-4 text-xs font-semibold tracking-[0.2em] text-brand-cream uppercase transition-colors hover:bg-brand-accent-hover disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                >
+                {submitting ? (
+                    <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    กำลังตรวจสอบสลิปและบันทึกข้อมูล...
+                    </>
+                ) : (
+                    <span>ยืนยันการสั่งซื้อ (฿{totalPrice.toLocaleString()})</span>
+                )}
+                </button>
+            </div>
+            </form>
+        )}
+        </div>
+
+        {/* =====================================================
+            กล่องสรุปรายการฝั่งขวา (เฉพาะหน้าจอ Desktop lg+)
+        ===================================================== */}
+        <div className="hidden space-y-4 border border-brand-sand bg-white p-6 shadow-xs sm:p-7 lg:sticky lg:top-24 lg:col-span-5 lg:block">
+        <div className="flex items-center justify-between border-b border-brand-sand pb-3.5">
+            <div className="flex items-center gap-2">
+            <ShoppingBag className="h-5 w-5 text-brand-accent" />
+            <h2 className="text-base font-bold text-brand-dark">
+                สรุปรายการ ({totalQty} ตัว)
+            </h2>
+            </div>
+            {step === 1 && cart.length > 0 && (
+            <button
                 type="button"
                 onClick={() => setCart([])}
                 className="text-xs text-brand-dark/60 hover:text-red-600 cursor-pointer"
-                >
+            >
                 ล้างตะกร้า
-                </button>
-            )}
-            </div>
-
-            {cart.length === 0 ? (
-            <div className="py-10 text-center text-sm text-brand-dark/60">
-                ยังไม่มีสินค้าในตะกร้า กรุณาเลือกสีและไซส์เสื้อด้านบนแล้วกด &ldquo;เพิ่มลงตะกร้า&rdquo;
-            </div>
-            ) : (
-            <div className="divide-y divide-brand-sand/70">
-                {cart.map((item) => (
-                <div
-                    key={item.id}
-                    className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
-                >
-                    <div className="flex items-start gap-3">
-                    <span
-                        className="mt-1 h-4 w-4 shrink-0 rounded-full border border-brand-dark/30"
-                        style={{ backgroundColor: item.colorHex }}
-                    />
-                    <div>
-                        <p className="text-sm font-bold text-brand-dark">
-                        {item.style} — ไซส์ {item.size}
-                        </p>
-                        <p className="mt-0.5 text-xs text-brand-dark/75">
-                        ชื่อสกรีน:{" "}
-                        <span className="font-medium text-brand-dark">
-                            {item.name}
-                        </span>{" "}
-                        • เบอร์:{" "}
-                        <span className="font-medium text-brand-dark">
-                            {item.number}
-                        </span>
-                        </p>
-                        <p className="mt-0.5 text-xs text-brand-accent font-medium">
-                        ฿{item.unitPrice} / ตัว
-                        </p>
-                    </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-4 sm:justify-end">
-                    <div className="flex items-center border border-brand-sand">
-                        <button
-                        type="button"
-                        onClick={() => handleUpdateCartQty(item.id, -1)}
-                        className="px-2.5 py-1 text-xs font-bold hover:bg-brand-cream cursor-pointer"
-                        >
-                        −
-                        </button>
-                        <span className="px-3 text-xs font-semibold">
-                        {item.qty}
-                        </span>
-                        <button
-                        type="button"
-                        onClick={() => handleUpdateCartQty(item.id, 1)}
-                        className="px-2.5 py-1 text-xs font-bold hover:bg-brand-cream cursor-pointer"
-                        >
-                        +
-                        </button>
-                    </div>
-
-                    <span className="w-20 text-right text-sm font-bold text-brand-dark">
-                        ฿{(item.unitPrice * item.qty).toLocaleString()}
-                    </span>
-
-                    <button
-                        type="button"
-                        onClick={() => handleRemoveCartItem(item.id)}
-                        className="text-brand-dark/40 hover:text-red-600 cursor-pointer"
-                        title="ลบรายการ"
-                    >
-                        <Trash2 className="h-4 w-4" />
-                    </button>
-                    </div>
-                </div>
-                ))}
-            </div>
+            </button>
             )}
         </div>
-        </div>
 
-        {/* คอลัมน์ขวา (5 ส่วน): ข้อมูลผู้สั่ง + ชำระเงิน & อัปโหลดสลิป */}
-        <form
-        onSubmit={handleSubmitOrder}
-        className="space-y-6 border border-brand-sand bg-white p-6 shadow-xs sm:p-8 lg:col-span-5"
-        >
-        <div className="border-b border-brand-sand pb-4">
-            <span className="text-[11px] font-semibold tracking-[0.2em] text-brand-accent uppercase">
-            STEP 02 • BUYER & PAYMENT
-            </span>
-            <h2 className="mt-1 text-xl font-bold text-brand-dark">
-            ข้อมูลผู้สั่งซื้อ & ชำระเงิน
-            </h2>
-        </div>
+        {renderCartItemsList()}
 
-        <div className="space-y-4">
-            <div>
-            <label className="block text-xs font-semibold text-brand-dark">
-                รหัสนักศึกษา (8 หลัก) *
-            </label>
-            <input
-                type="text"
-                inputMode="numeric"
-                maxLength={8}
-                required
-                value={studentId}
-                onChange={(e) => setStudentId(e.target.value)}
-                placeholder="เช่น 67010123"
-                className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm focus:border-brand-accent focus:bg-white focus:outline-none"
-            />
-            </div>
-
-            <div>
-            <label className="block text-xs font-semibold text-brand-dark">
-                ชื่อ–นามสกุล *
-            </label>
-            <input
-                type="text"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="กรอกชื่อ-นามสกุลจริง"
-                className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm focus:border-brand-accent focus:bg-white focus:outline-none"
-            />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-                <label className="block text-xs font-semibold text-brand-dark">
-                เบอร์โทรศัพท์ (10 หลัก) *
-                </label>
-                <input
-                type="tel"
-                maxLength={10}
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="08xxxxxxxx"
-                className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm focus:border-brand-accent focus:bg-white focus:outline-none"
-                />
-            </div>
-
-            <div>
-                <label className="block text-xs font-semibold text-brand-dark">
-                อีเมล *
-                </label>
-                <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="example@kmitl.ac.th"
-                className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2.5 text-sm focus:border-brand-accent focus:bg-white focus:outline-none"
-                />
-            </div>
-            </div>
-
-            {/* วิธีการรับสินค้า */}
-            <div className="pt-2">
-            <label className="block text-xs font-semibold text-brand-dark">
-                ช่องทางการรับสินค้า *
-            </label>
-            <div className="mt-2 grid grid-cols-2 gap-3">
-                <button
-                type="button"
-                onClick={() => setDeliveryMethod("pickup")}
-                className={`flex flex-col items-start border p-3 text-left transition-all cursor-pointer ${
-                    deliveryMethod === "pickup"
-                    ? "border-brand-accent bg-brand-cream ring-1 ring-brand-accent"
-                    : "border-brand-sand bg-white"
-                }`}
-                >
-                <span className="flex items-center gap-1.5 text-xs font-bold text-brand-dark">
-                    <MapPin className="h-3.5 w-3.5 text-brand-accent" />
-                    นัดรับที่ KMITL
-                </span>
-                <span className="mt-1 text-[11px] text-brand-dark/70">
-                    ฟรีไม่มีค่าจัดส่ง
-                </span>
-                </button>
-
-                <button
-                type="button"
-                onClick={() => setDeliveryMethod("shipping")}
-                className={`flex flex-col items-start border p-3 text-left transition-all cursor-pointer ${
-                    deliveryMethod === "shipping"
-                    ? "border-brand-accent bg-brand-cream ring-1 ring-brand-accent"
-                    : "border-brand-sand bg-white"
-                }`}
-                >
-                <span className="flex items-center gap-1.5 text-xs font-bold text-brand-dark">
-                    <Truck className="h-3.5 w-3.5 text-brand-accent" />
-                    จัดส่งพัสดุ
-                </span>
-                <span className="mt-1 text-[11px] text-brand-accent font-medium">
-                    +฿{SHIPPING_FEE} เหมาจ่าย
-                </span>
-                </button>
-            </div>
-
-            {deliveryMethod === "pickup" ? (
-                <p className="mt-2 text-xs text-brand-dark/75">
-                จุดนัดรับ: {CLUB_INFO.pickupLocation}
-                </p>
-            ) : (
-                <div className="mt-3">
-                <label className="block text-xs font-semibold text-brand-dark">
-                    ที่อยู่จัดส่งพัสดุ (พร้อมรหัสไปรษณีย์) *
-                </label>
-                <textarea
-                    rows={3}
-                    required
-                    value={shippingAddress}
-                    onChange={(e) => setShippingAddress(e.target.value)}
-                    placeholder="บ้านเลขที่, ซอย, ถนน, แขวง/ตำบล, เขต/อำเภอ, จังหวัด, รหัสไปรษณีย์"
-                    className="mt-1.5 w-full border border-brand-sand bg-brand-cream/40 px-3.5 py-2 text-sm focus:border-brand-accent focus:bg-white focus:outline-none"
-                />
-                </div>
-            )}
-            </div>
-        </div>
-
-        {/* สรุปยอดเงิน */}
-        <div className="space-y-2 border-y border-brand-sand bg-brand-cream/60 p-4 text-sm">
+        <div className="space-y-2 border-t border-brand-sand pt-4 text-xs">
             <div className="flex justify-between text-brand-dark/80">
-            <span>ค่าเสื้อรวม ({cart.reduce((s, i) => s + i.qty, 0)} ตัว)</span>
+            <span>ค่าเสื้อรวม ({totalQty} ตัว)</span>
             <span>฿{subtotalPrice.toLocaleString()}</span>
             </div>
             <div className="flex justify-between text-brand-dark/80">
-            <span>ค่าจัดส่ง</span>
+            <span>
+                ค่าจัดส่ง ({deliveryMethod === "shipping" ? "จัดส่งพัสดุ" : "นัดรับ KMITL"})
+            </span>
             <span>{shippingCost === 0 ? "ฟรี" : `฿${shippingCost}`}</span>
             </div>
-            <div className="flex items-baseline justify-between border-t border-brand-sand pt-2">
-            <span className="font-bold text-brand-dark">ยอดโอนสุทธิ</span>
+            <div className="flex items-baseline justify-between border-t border-brand-sand pt-3">
+            <span className="text-sm font-bold text-brand-dark">ยอดรวมสุทธิ</span>
             <span className="font-serif text-2xl font-bold text-brand-accent">
                 ฿{totalPrice.toLocaleString()}
             </span>
             </div>
         </div>
 
-        {/* Dynamic PromptPay QR Code */}
-        {totalPrice > 0 && (
-            <div className="border border-brand-sand bg-brand-cream/40 p-5 text-center">
-            <div className="flex items-center justify-center gap-1.5 text-xs font-semibold tracking-[0.15em] text-brand-dark uppercase">
-                <QrCode className="h-4 w-4 text-brand-accent" />
-                สแกน QR พร้อมเพย์ (ล็อกยอดอัตโนมัติ)
+        {step === 3 && (
+            <div className="space-y-1 border-t border-brand-sand pt-3 text-[11px] text-brand-dark/75">
+            <p className="font-semibold text-brand-dark">
+                ผู้สั่งซื้อ: {fullName} ({studentId})
+            </p>
+            <p>โทร: {phone} • {email}</p>
+            <p>
+                รับสินค้า:{" "}
+                {deliveryMethod === "shipping"
+                ? `จัดส่งที่ ${shippingAddress}`
+                : `นัดรับที่ ${CLUB_INFO.pickupLocation}`}
+            </p>
             </div>
+        )}
 
-            {qrDataUrl && (
-                <div className="mt-3 flex flex-col items-center">
-                <div className="border border-brand-sand bg-white p-3">
-                    <img
-                    src={qrDataUrl}
-                    alt="PromptPay QR Code"
-                    className="h-48 w-48 object-contain"
-                    />
-                </div>
-                <a
-                    href={qrDataUrl}
-                    download={`KWOLF-QR-${totalPrice}THB.png`}
-                    className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-medium text-brand-accent hover:underline"
-                >
-                    <Download className="h-3.5 w-3.5" />
-                    บันทึกรูป QR Code
-                </a>
-                </div>
+        {step === 1 && (
+            <div className="pt-2">
+            {stepError && (
+                <p className="mb-2.5 text-xs font-medium text-red-600">
+                {stepError}
+                </p>
             )}
+            <button
+                type="button"
+                onClick={goToStep2}
+                className="flex w-full items-center justify-center gap-2 bg-brand-accent py-3.5 text-xs font-semibold tracking-[0.18em] text-brand-cream uppercase transition-colors hover:bg-brand-accent-hover cursor-pointer"
+            >
+                <span>ถัดไป: กรอกข้อมูลผู้สั่งซื้อ</span>
+                <ArrowRight className="h-4 w-4" />
+            </button>
+            </div>
+        )}
+        </div>
+    </div>
 
-            <div className="mt-4 border-t border-brand-sand/80 pt-3 text-xs text-brand-dark/85">
-                <p className="font-semibold">{PAYMENT_INFO.bankName}</p>
-                <div className="mt-1 flex items-center justify-center gap-2">
-                <span className="font-mono text-sm font-bold">
-                    {PAYMENT_INFO.accountNumber}
-                </span>
+    {/* =====================================================
+        MOBILE STICKY FOOTER CART & DRAWER (เฉพาะหน้าจอมือถือ < lg)
+    ===================================================== */}
+    {/* Drawer รายการในตะกร้าแบบสไลด์ขึ้น */}
+    {mobileCartOpen && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/55 lg:hidden">
+        <div className="max-h-[82vh] w-full rounded-t-2xl bg-white p-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-brand-sand pb-3">
+            <div className="flex items-center gap-2">
+                <ShoppingBag className="h-4 w-4 text-brand-accent" />
+                <h3 className="text-sm font-bold text-brand-dark">
+                รายการในตะกร้า ({totalQty} ตัว)
+                </h3>
+            </div>
+            <div className="flex items-center gap-3">
+                {step === 1 && cart.length > 0 && (
                 <button
                     type="button"
-                    onClick={handleCopyAccount}
-                    className="inline-flex items-center gap-1 border border-brand-sand bg-white px-2 py-0.5 text-[11px] hover:bg-brand-cream cursor-pointer"
+                    onClick={() => setCart([])}
+                    className="text-xs text-brand-dark/60 hover:text-red-600 cursor-pointer"
                 >
-                    {copiedAccount ? (
-                    <>
-                        <Check className="h-3 w-3 text-emerald-600" />
-                        คัดลอกแล้ว
-                    </>
-                    ) : (
-                    <>
-                        <Copy className="h-3 w-3" />
-                        คัดลอก
-                    </>
-                    )}
+                    ล้างตะกร้า
                 </button>
-                </div>
-                <p className="mt-1 text-brand-dark/70">
-                {PAYMENT_INFO.accountName}
-                </p>
+                )}
+                <button
+                type="button"
+                onClick={() => setMobileCartOpen(false)}
+                className="rounded-full p-1 text-brand-dark hover:bg-brand-cream cursor-pointer"
+                >
+                <X className="h-5 w-5" />
+                </button>
             </div>
             </div>
-        )}
 
-        {/* อัปโหลดสลิป */}
-        <div>
-            <label className="block text-xs font-semibold text-brand-dark">
-            อัปโหลดสลิปการโอนเงิน (รูปต้นฉบับที่มี QR Code) *
-            </label>
-            <label className="mt-2 flex cursor-pointer flex-col items-center justify-center border border-dashed border-brand-dark/40 bg-brand-cream/30 p-5 text-center transition-colors hover:border-brand-accent hover:bg-brand-cream/70">
-            {slipPreview ? (
-                <div className="space-y-2">
-                <img
-                    src={slipPreview}
-                    alt="Slip Preview"
-                    className="mx-auto max-h-44 object-contain"
-                />
-                <p className="text-xs font-medium text-brand-accent">
-                    คลิกเพื่อเปลี่ยนรูปสลิป
-                </p>
-                </div>
-            ) : (
-                <>
-                <Upload className="h-6 w-6 text-brand-accent" />
-                <span className="mt-2 text-xs font-medium text-brand-dark">
-                    คลิกเพื่อเลือกรูปสลิปจากเครื่อง
+            <div className="my-2">{renderCartItemsList()}</div>
+
+            <div className="space-y-1.5 border-t border-brand-sand pt-3 text-xs">
+            <div className="flex justify-between text-brand-dark/75">
+                <span>ค่าเสื้อรวม ({totalQty} ตัว)</span>
+                <span>฿{subtotalPrice.toLocaleString()}</span>
+            </div>
+            <div className="flex justify-between text-brand-dark/75">
+                <span>ค่าจัดส่ง</span>
+                <span>{shippingCost === 0 ? "ฟรี" : `฿${shippingCost}`}</span>
+            </div>
+            <div className="flex items-baseline justify-between border-t border-brand-sand pt-2">
+                <span className="text-sm font-bold text-brand-dark">ยอดรวมสุทธิ</span>
+                <span className="font-serif text-xl font-bold text-brand-accent">
+                ฿{totalPrice.toLocaleString()}
                 </span>
-                <span className="mt-0.5 text-[11px] text-brand-dark/60">
-                    รองรับไฟล์ JPG, PNG (ห้ามครอป QR ด้านล่างสลิป)
-                </span>
-                </>
+            </div>
+            </div>
+
+            {step === 1 && (
+            <button
+                type="button"
+                onClick={goToStep2}
+                className="mt-4 flex w-full items-center justify-center gap-2 bg-brand-accent py-3.5 text-xs font-semibold tracking-[0.15em] text-brand-cream uppercase cursor-pointer"
+            >
+                <span>ถัดไป: กรอกข้อมูลผู้สั่งซื้อ</span>
+                <ArrowRight className="h-4 w-4" />
+            </button>
             )}
-            <input
-                type="file"
-                accept="image/*"
-                onChange={handleSlipChange}
-                className="hidden"
-            />
-            </label>
         </div>
+        </div>
+    )}
 
-        {submitError && (
-            <div className="flex items-start gap-2 border border-red-300 bg-red-50 p-3.5 text-xs text-red-700">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>{submitError}</p>
-            </div>
+    {/* Sticky Footer Bar ติดขอบล่างจอมือถือตลอดเวลา */}
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-brand-sand bg-white/95 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur-xs lg:hidden">
+        {stepError && step === 1 && (
+        <p className="mb-1.5 text-center text-[11px] font-medium text-red-600">
+            {stepError}
+        </p>
         )}
-
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
         <button
-            type="submit"
-            disabled={submitting || cart.length === 0}
-            className="flex w-full items-center justify-center gap-2 bg-brand-accent py-4 text-xs font-semibold tracking-[0.2em] text-brand-cream uppercase transition-colors hover:bg-brand-accent-hover disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            type="button"
+            onClick={() => setMobileCartOpen(true)}
+            className="flex items-center gap-2.5 text-left cursor-pointer"
         >
-            {submitting ? (
-            <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                กำลังตรวจสอบสลิปและบันทึกข้อมูล...
-            </>
-            ) : (
-            <span>ยืนยันการสั่งซื้อ (฿{totalPrice.toLocaleString()})</span>
-            )}
+            <div className="relative flex h-10 w-10 items-center justify-center bg-brand-cream text-brand-dark">
+            <ShoppingBag className="h-5 w-5 text-brand-accent" />
+            <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-dark px-1 text-[10px] font-bold text-brand-cream">
+                {totalQty}
+            </span>
+            </div>
+            <div>
+            <div className="flex items-center gap-1 text-[11px] text-brand-dark/70">
+                <span>ดูตะกร้าสินค้า</span>
+                <ChevronUp className="h-3.5 w-3.5" />
+            </div>
+            <p className="font-serif text-lg font-bold leading-tight text-brand-accent">
+                ฿{totalPrice.toLocaleString()}
+            </p>
+            </div>
         </button>
-        </form>
+
+        {step === 1 ? (
+            <button
+            type="button"
+            onClick={goToStep2}
+            className="flex items-center gap-2 bg-brand-accent px-5 py-3 text-xs font-semibold tracking-[0.12em] text-brand-cream uppercase transition-colors hover:bg-brand-accent-hover cursor-pointer"
+            >
+            <span>ถัดไป</span>
+            <ArrowRight className="h-4 w-4" />
+            </button>
+        ) : (
+            <button
+            type="button"
+            onClick={() => setMobileCartOpen(true)}
+            className="border border-brand-dark px-4 py-2.5 text-xs font-semibold text-brand-dark uppercase cursor-pointer"
+            >
+            รายละเอียดบิล
+            </button>
+        )}
+        </div>
     </div>
     </div>
 );

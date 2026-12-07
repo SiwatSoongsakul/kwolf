@@ -66,7 +66,7 @@ def validate_buyer_info(
     delivery_method: str,
     shipping_address: str,
 ) -> tuple[str, str, str, str, str]:
-    clean_id = student_id.strip()
+    clean_id = (student_id or "").strip()
     clean_phone = re.sub(r"[\s\-]", "", phone.strip())
     clean_email = email.strip().lower()
     clean_delivery = delivery_method.strip().lower()
@@ -75,7 +75,7 @@ def validate_buyer_info(
     if not re.match(r"^\d{8}$", clean_id):
         raise HTTPException(
             status_code=400,
-            detail="รหัสนักศึกษาไม่ถูกต้อง (ต้องเป็นตัวเลข 8 หลัก เช่น 67010123)",
+            detail="รหัสนักศึกษาต้องเป็นตัวเลข 8 หลัก (กรณีบุคคลทั่วไปให้ใส่ -)",
         )
 
     if not re.match(r"^0[689]\d{8}$", clean_phone):
