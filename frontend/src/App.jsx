@@ -3,6 +3,7 @@ import Navbar from "./components/Navbar";
 import HomePage from "./pages/HomePage";
 import OrderPage from "./pages/OrderPage";
 import TrackPage from "./pages/TrackPage";
+import AboutPage from "./pages/AboutPage";
 import { CLUB_INFO } from "./data/products";
 
 export default function App() {
@@ -24,11 +25,7 @@ export default function App() {
           <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:py-12">
             {activePage === "order" && <OrderPage onNavigate={handleNavigate} />}
             {activePage === "track" && <TrackPage onNavigate={handleNavigate} />}
-            {activePage === "about" && (
-              <div className="rounded-2xl border border-brand-sand bg-white/80 p-8 text-center shadow-sm">
-                About Page (กำลังจะสร้างใน Step 6)
-              </div>
-            )}
+            {activePage === "about" && <AboutPage onNavigate={handleNavigate} />}
           </div>
         )}
       </main>
