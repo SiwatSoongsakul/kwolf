@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { toPng } from "html-to-image";
 import generatePayload from "promptpay-qr";
 import QRCode from "qrcode";
 import {
@@ -76,6 +77,10 @@ const [submitting, setSubmitting] = useState(false);
 const [submitError, setSubmitError] = useState("");
 const [receiptData, setReceiptData] = useState(null);
 const [copiedOrderId, setCopiedOrderId] = useState(false);
+
+// 6. Ref & State สำหรับดาวน์โหลดใบเสร็จเป็น PNG
+const receiptRef = useRef(null);
+const [downloadingReceipt, setDownloadingReceipt] = useState(false);
 
 // คำนวณราคาต่อชิ้น & ยอดรวม
 const currentStyle =
@@ -211,14 +216,11 @@ const goToStep3 = (e) => {
     setStepError("");
 
     const cleanStudentId = studentId.trim();
-    if (
-        cleanStudentId !== "-" &&
-        !/^\d{8}$/.test(cleanStudentId)
-    ) {
-        setStepError(
-            "รหัสนักศึกษาต้องเป็นตัวเลข 8 หลัก (กรณีบุคคลทั่วไปให้เว้นว่างหรือใส่ -)"
-        );
-        return;
+    if (cleanStudentId !== "-" && !/^\d{8}$/.test(cleanStudentId)) {
+    setStepError(
+        "รหัสนักศึกษาต้องเป็นตัวเลข 8 หลัก (กรณีบุคคลทั่วไปให้เว้นว่างหรือใส่ -)"
+    );
+    return;
     }
     const cleanPhone = phone.replace(/[\s-]/g, "").trim();
     const cleanEmail = email.trim();
@@ -227,7 +229,9 @@ const goToStep3 = (e) => {
     return;
     }
     if (!/^0[689]\d{8}$/.test(cleanPhone)) {
-    setStepError("เบอร์โทรศัพท์ไม่ถูกต้อง (ต้องเป็นเบอร์มือถือ 10 หลัก ขึ้นต้นด้วย 06, 08 หรือ 09)");
+    setStepError(
+        "เบอร์โทรศัพท์ไม่ถูกต้อง (ต้องเป็นเบอร์มือถือ 10 หลัก ขึ้นต้นด้วย 06, 08 หรือ 09)"
+    );
     return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -235,7 +239,9 @@ const goToStep3 = (e) => {
     return;
     }
     if (deliveryMethod === "shipping" && shippingAddress.trim().length < 10) {
-    setStepError("กรุณากรอกที่อยู่สำหรับจัดส่งพัสดุให้ครบถ้วน (อย่างน้อย 10 ตัวอักษร)");
+    setStepError(
+        "กรุณากรอกที่อยู่สำหรับจัดส่งพัสดุให้ครบถ้วน (อย่างน้อย 10 ตัวอักษร)"
+    );
     return;
     }
 
@@ -308,9 +314,33 @@ const handleSubmitOrder = async (e) => {
     setReceiptData(data);
     window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-    setSubmitError(err.message || "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง");
+    setSubmitError(
+        err.message || "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง"
+    );
     } finally {
     setSubmitting(false);
+    }
+};
+
+// ดาวน์โหลดใบเสร็จเป็นไฟล์รูปภาพ PNG
+const handleDownloadReceipt = async () => {
+    if (!receiptRef.current || !receiptData) return;
+    setDownloadingReceipt(true);
+    try {
+    const dataUrl = await toPng(receiptRef.current, {
+        cacheBust: true,
+        pixelRatio: 2,
+        backgroundColor: "#FFFFFF",
+    });
+    const link = document.createElement("a");
+    link.download = `KWOLF-Receipt-${receiptData.order_id}.png`;
+    link.href = dataUrl;
+    link.click();
+    } catch (err) {
+    console.error("Failed to download receipt:", err);
+    alert("ไม่สามารถบันทึกรูปภาพอัตโนมัติได้ กรุณาแคปหน้าจอแทนครับ");
+    } finally {
+    setDownloadingReceipt(false);
     }
 };
 
@@ -319,8 +349,12 @@ const handleSubmitOrder = async (e) => {
 // =========================================================
 if (receiptData) {
     return (
-    <div className="mx-auto max-w-2xl space-y-6 py-4">
-        <div className="border border-brand-sand bg-white p-6 shadow-sm sm:p-10">
+    <div className="mx-auto max-w-2xl space-y-4 py-4">
+        {/* ส่วนใบเสร็จที่จะถูกจับภาพเป็นไฟล์ PNG */}
+        <div
+        ref={receiptRef}
+        className="border border-brand-sand bg-white p-6 shadow-sm sm:p-10"
+        >
         <div className="flex flex-col items-center border-b border-brand-sand pb-6 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
             <CheckCircle2 className="h-8 w-8" />
@@ -332,7 +366,8 @@ if (receiptData) {
             ยืนยันคำสั่งซื้อสำเร็จ
             </h1>
             <p className="mt-1 text-sm text-brand-dark/75">
-            ระบบตรวจสอบสลิปและบันทึกออเดอร์ของคุณเรียบร้อยแล้ว กรุณาบันทึกหน้าจอนี้ไว้เป็นหลักฐาน
+            ระบบตรวจสอบสลิปและบันทึกออเดอร์ของคุณเรียบร้อยแล้ว
+            กรุณาบันทึกใบเสร็จนี้ไว้เป็นหลักฐาน
             </p>
         </div>
 
@@ -405,44 +440,76 @@ if (receiptData) {
             )}
         </div>
 
-        <div className="py-6">
+        <div className="pt-6">
             <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-brand-dark/70 uppercase">
             รายการสินค้าที่สั่งซื้อ
             </p>
             <div className="divide-y divide-brand-sand/70 border-y border-brand-sand">
             {receiptData.items?.map((item, idx) => (
-                <div key={idx} className="flex items-center justify-between py-3 text-sm">
+                <div
+                key={idx}
+                className="flex items-center justify-between py-3 text-sm"
+                >
                 <div>
                     <p className="font-semibold text-brand-dark">
                     {item.style} (ไซส์ {item.size})
                     </p>
                     <p className="text-xs text-brand-dark/75">
-                    ชื่อสกรีน: <span className="font-medium">{item.name}</span> • เบอร์:{" "}
+                    ชื่อสกรีน:{" "}
+                    <span className="font-medium">{item.name}</span> • เบอร์:{" "}
                     <span className="font-medium">{item.number}</span>
                     </p>
                 </div>
-                <span className="font-semibold text-brand-dark">× {item.qty}</span>
+                <span className="font-semibold text-brand-dark">
+                    × {item.qty}
+                </span>
                 </div>
             ))}
             </div>
 
             <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-sm font-semibold text-brand-dark">ยอดชำระสุทธิ</span>
+            <span className="text-sm font-semibold text-brand-dark">
+                ยอดชำระสุทธิ
+            </span>
             <span className="font-serif text-2xl font-bold text-brand-accent">
                 ฿{Number(receiptData.total_price).toLocaleString()}
             </span>
             </div>
         </div>
+        </div>
 
-        <div className="flex flex-col gap-3 pt-2 sm:flex-row">
+        {/* ปุ่ม Action ด้านล่าง (ไม่ถูกแคปติดไปในรูปใบเสร็จ) */}
+        <div className="space-y-3 border border-brand-sand bg-white p-5 shadow-sm sm:px-10 sm:py-6">
+        <button
+            type="button"
+            onClick={handleDownloadReceipt}
+            disabled={downloadingReceipt}
+            className="flex w-full items-center justify-center gap-2 bg-brand-accent py-3.5 text-xs font-semibold tracking-[0.15em] text-brand-cream uppercase transition-colors hover:bg-brand-accent-hover disabled:opacity-60 cursor-pointer"
+        >
+            {downloadingReceipt ? (
+            <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                กำลังสร้างรูปภาพใบเสร็จ...
+            </>
+            ) : (
+            <>
+                <Download className="h-4 w-4" />
+                บันทึกรูปภาพใบเสร็จ (PNG)
+            </>
+            )}
+        </button>
+
+        <div className="flex flex-col gap-3 sm:flex-row">
             <button
+            type="button"
             onClick={() => onNavigate("track")}
-            className="flex flex-1 items-center justify-center gap-2 bg-brand-dark py-3.5 text-xs font-semibold tracking-[0.15em] text-brand-cream uppercase transition-colors hover:bg-brand-accent cursor-pointer"
+            className="flex flex-1 items-center justify-center gap-2 bg-brand-dark py-3.5 text-xs font-semibold tracking-[0.15em] text-brand-cream uppercase transition-colors hover:bg-brand-dark/90 cursor-pointer"
             >
             <Search className="h-4 w-4" />
             ไปหน้าติดตามสถานะ
             </button>
             <button
+            type="button"
             onClick={() => {
                 setReceiptData(null);
                 setStep(1);
@@ -667,7 +734,8 @@ return (
                     2. เลือกไซส์ (Size)
                     </label>
                     <span className="text-xs text-brand-dark/70">
-                    รอบอก {currentSizeObj.chest} • ยาว {currentSizeObj.length}
+                    รอบอก {currentSizeObj.chest} • ยาว{" "}
+                    {currentSizeObj.length}
                     </span>
                 </div>
 
@@ -689,7 +757,9 @@ return (
                         {s.extraPrice > 0 && (
                             <span
                             className={`text-[10px] ${
-                                active ? "text-brand-sand" : "text-brand-accent"
+                                active
+                                ? "text-brand-sand"
+                                : "text-brand-accent"
                             }`}
                             >
                             +฿{s.extraPrice}
@@ -717,7 +787,9 @@ return (
                     {customName.trim().length >
                     CUSTOMIZATION_CONFIG.recommendedNameMaxLength && (
                     <p className="mt-1 text-xs text-amber-700">
-                        * ชื่อยาวเกิน {CUSTOMIZATION_CONFIG.recommendedNameMaxLength} ตัวอักษร ตัวอักษรบนเสื้อจริงอาจถูกบีบให้แคบลง
+                        * ชื่อยาวเกิน{" "}
+                        {CUSTOMIZATION_CONFIG.recommendedNameMaxLength}{" "}
+                        ตัวอักษร ตัวอักษรบนเสื้อจริงอาจถูกบีบให้แคบลง
                     </p>
                     )}
                 </div>
@@ -745,7 +817,9 @@ return (
                     <div className="mt-1.5 flex items-center border border-brand-sand bg-white">
                         <button
                         type="button"
-                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                        onClick={() =>
+                            setQuantity(Math.max(1, quantity - 1))
+                        }
                         className="px-4 py-2.5 text-sm font-bold text-brand-dark hover:bg-brand-cream cursor-pointer"
                         >
                         −
@@ -773,7 +847,9 @@ return (
                 </div>
 
                 {itemError && (
-                <p className="text-xs font-medium text-red-600">{itemError}</p>
+                <p className="text-xs font-medium text-red-600">
+                    {itemError}
+                </p>
                 )}
 
                 <button
@@ -781,7 +857,8 @@ return (
                 className="flex w-full items-center justify-center gap-2 bg-brand-dark py-3.5 text-xs font-semibold tracking-[0.2em] text-brand-cream uppercase transition-colors hover:bg-brand-accent cursor-pointer"
                 >
                 <Plus className="h-4 w-4" />
-                เพิ่มลงตะกร้า (฿{(currentUnitPrice * quantity).toLocaleString()})
+                เพิ่มลงตะกร้า (฿
+                {(currentUnitPrice * quantity).toLocaleString()})
                 </button>
             </div>
             </form>
@@ -807,7 +884,7 @@ return (
             <div className="space-y-4">
                 <div>
                 <label className="block text-xs font-semibold text-brand-dark">
-                    รหัสนักศึกษา สจล. * {" "}
+                    รหัสนักศึกษา สจล. *{" "}
                     <span className="font-normal text-brand-dark/60">
                     (บุคคลทั่วไปใส่ -)
                     </span>
@@ -1107,7 +1184,9 @@ return (
                     กำลังตรวจสอบสลิปและบันทึกข้อมูล...
                     </>
                 ) : (
-                    <span>ยืนยันการสั่งซื้อ (฿{totalPrice.toLocaleString()})</span>
+                    <span>
+                    ยืนยันการสั่งซื้อ (฿{totalPrice.toLocaleString()})
+                    </span>
                 )}
                 </button>
             </div>
@@ -1146,12 +1225,18 @@ return (
             </div>
             <div className="flex justify-between text-brand-dark/80">
             <span>
-                ค่าจัดส่ง ({deliveryMethod === "shipping" ? "จัดส่งพัสดุ" : "นัดรับ KMITL"})
+                ค่าจัดส่ง (
+                {deliveryMethod === "shipping"
+                ? "จัดส่งพัสดุ"
+                : "นัดรับ KMITL"}
+                )
             </span>
             <span>{shippingCost === 0 ? "ฟรี" : `฿${shippingCost}`}</span>
             </div>
             <div className="flex items-baseline justify-between border-t border-brand-sand pt-3">
-            <span className="text-sm font-bold text-brand-dark">ยอดรวมสุทธิ</span>
+            <span className="text-sm font-bold text-brand-dark">
+                ยอดรวมสุทธิ
+            </span>
             <span className="font-serif text-2xl font-bold text-brand-accent">
                 ฿{totalPrice.toLocaleString()}
             </span>
@@ -1163,7 +1248,9 @@ return (
             <p className="font-semibold text-brand-dark">
                 ผู้สั่งซื้อ: {fullName} ({studentId})
             </p>
-            <p>โทร: {phone} • {email}</p>
+            <p>
+                โทร: {phone} • {email}
+            </p>
             <p>
                 รับสินค้า:{" "}
                 {deliveryMethod === "shipping"
@@ -1239,7 +1326,9 @@ return (
                 <span>{shippingCost === 0 ? "ฟรี" : `฿${shippingCost}`}</span>
             </div>
             <div className="flex items-baseline justify-between border-t border-brand-sand pt-2">
-                <span className="text-sm font-bold text-brand-dark">ยอดรวมสุทธิ</span>
+                <span className="text-sm font-bold text-brand-dark">
+                ยอดรวมสุทธิ
+                </span>
                 <span className="font-serif text-xl font-bold text-brand-accent">
                 ฿{totalPrice.toLocaleString()}
                 </span>
