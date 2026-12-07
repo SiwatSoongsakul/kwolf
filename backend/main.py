@@ -120,10 +120,15 @@ def calculate_expected_total(items_list: list, delivery_method: str) -> int:
     for item in items_list:
         size = str(item.get("size", "")).strip().upper()
         qty = int(item.get("qty", 0))
+        shirt_num = str(item.get("number", "-")).strip()
+
         if size not in SIZE_EXTRA_PRICES:
             raise ValueError(f"ไซส์เสื้อไม่ถูกต้อง: {size}")
         if qty <= 0:
             raise ValueError("จำนวนเสื้อต้องมากกว่า 0")
+        if shirt_num != "-" and not re.match(r"^\d{1,3}$", shirt_num):
+            raise ValueError("เบอร์สกรีนต้องเป็นตัวเลข 1-3 หลักเท่านั้น")
+
         unit_price = SHIRT_BASE_PRICE + SIZE_EXTRA_PRICES[size]
         subtotal += unit_price * qty
 
