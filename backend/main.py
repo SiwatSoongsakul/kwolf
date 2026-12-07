@@ -14,17 +14,25 @@ from slip_scanner import extract_slip
 import os
 from dotenv import load_dotenv
 
-app = FastAPI(title="KMITL KWolf Pre-order API")
+load_dotenv()
+
+# ดึงลิงก์ Frontend จาก Environment Variable (เช่น https://kwolf-preorder.vercel.app)
+FRONTEND_URL = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+
+allowed_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+if FRONTEND_URL:
+    allowed_origins.append(FRONTEND_URL)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
-
-load_dotenv()
 
 SHEET_ID = os.getenv("SHEET_ID")
 CREDENTIALS_FILE = "./credentials.json"
