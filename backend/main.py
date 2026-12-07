@@ -14,6 +14,8 @@ from slip_scanner import extract_slip
 import os
 from dotenv import load_dotenv
 
+app = FastAPI(title="KMITL KWolf Pre-order API")
+
 load_dotenv()
 
 # ดึงลิงก์ Frontend จาก Environment Variable (เช่น https://kwolf-preorder.vercel.app)
