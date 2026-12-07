@@ -22,3 +22,33 @@ h1, h2, .font-luxury {
   font-variant-numeric: lining-nums tabular-nums;
   line-height: 1.35;
 }
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleExpandX {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-editorial-up {
+  opacity: 0;
+  animation: fadeSlideUp 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-line-expand {
+  transform-origin: left;
+  animation: scaleExpandX 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

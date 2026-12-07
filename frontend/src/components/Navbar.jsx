@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Menu, X, ShoppingBag, Search, Home, Info } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { CLUB_INFO } from "../data/products";
 
 const NAV_ITEMS = [
-{ id: "home", label: "Home", icon: Home },
-{ id: "order", label: "Pre-order", icon: ShoppingBag },
-{ id: "track", label: "Tracking", icon: Search },
-{ id: "about", label: "About", icon: Info },
+{ id: "home", label: "Home" },
+{ id: "order", label: "Pre-order" },
+{ id: "track", label: "Tracking" },
+{ id: "about", label: "About" },
 ];
 
 export default function Navbar({ activePage, onNavigate }) {
@@ -19,58 +19,63 @@ const handleSelect = (pageId) => {
 };
 
 return (
-    <header className="sticky top-0 z-50 bg-brand-dark text-brand-cream shadow-md">
-    {/* แถบประกาศด้านบน สีน้ำตาลอิฐ (#B17457) */}
-    <div className="bg-brand-accent px-4 py-1.5 text-center text-xs font-medium tracking-wide text-brand-cream sm:text-sm">
+    <header className="sticky top-0 z-50 border-b border-brand-sand/15 bg-brand-dark/95 text-brand-cream backdrop-blur-md">
+    {/* แถบประกาศด้านบนแบบกะทัดรัด */}
+    <div className="border-b border-brand-sand/15 bg-black/25 px-4 py-2 text-center text-[11px] font-light tracking-[0.14em] text-brand-sand/90">
         เปิดรับพรีออเดอร์เสื้อ ROOM K อย่างเป็นทางการ • อัปเดตข่าวสารที่{" "}
         <a
         href={CLUB_INFO.igUrl}
         target="_blank"
         rel="noreferrer"
-        className="underline font-semibold hover:text-brand-sand transition-colors"
+        className="font-medium text-brand-accent underline decoration-brand-accent/60 underline-offset-2 transition-colors hover:text-brand-cream"
         >
         {CLUB_INFO.igHandle}
         </a>
     </div>
 
-    {/* แถบเมนูหลัก สีเทาเข้ม (#4A4947) */}
-    <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5">
+    {/* แถบเมนูหลักความสูงพอดีจอ */}
+    <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5 sm:px-6 sm:py-3">
+        {/* Brand Identity */}
         <button
         onClick={() => handleSelect("home")}
-        className="flex items-center gap-3 text-left focus:outline-none cursor-pointer group"
+        className="group flex items-center gap-3 text-left focus:outline-none cursor-pointer"
         >
         <img
             src="/logo.png"
             alt="KWOLF Logo"
-            className="h-10 w-10 object-contain"
+            className="h-8 w-8 object-contain opacity-95 transition-opacity group-hover:opacity-100"
         />
+        <div className="h-6 w-[1px] bg-brand-sand/25" />
         <div className="flex flex-col">
-            <span className="text-lg font-bold leading-none tracking-wider text-brand-cream group-hover:text-brand-sand transition-colors">
+            <span className="font-serif text-base font-semibold leading-none tracking-[0.24em] text-brand-cream transition-colors group-hover:text-brand-sand sm:text-lg">
             ROOM K
             </span>
-            <span className="mt-1 text-[11px] font-medium tracking-[0.2em] text-brand-sand">
+            <span className="mt-1 text-[8px] font-medium tracking-[0.28em] text-brand-sand/75 uppercase">
             ENGINEERING, KMITL
             </span>
         </div>
         </button>
 
-        {/* เมนูบน Desktop */}
-        <nav className="hidden md:flex items-center gap-1.5">
+        {/* เมนูบน Desktop แบบ Minimalist Underline */}
+        <nav className="hidden items-center gap-8 md:flex">
         {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
             const isActive = activePage === item.id;
             return (
             <button
                 key={item.id}
                 onClick={() => handleSelect(item.id)}
-                className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                className={`relative py-1 text-xs font-medium tracking-[0.2em] uppercase transition-colors cursor-pointer ${
                 isActive
-                    ? "bg-brand-accent text-brand-cream shadow-sm"
-                    : "text-brand-sand hover:bg-white/10 hover:text-brand-cream"
+                    ? "text-brand-cream"
+                    : "text-brand-sand/70 hover:text-brand-cream"
                 }`}
             >
-                <Icon className="h-4 w-4" />
                 {item.label}
+                <span
+                className={`absolute inset-x-0 -bottom-0.5 h-[1.5px] bg-brand-accent transition-transform duration-300 origin-left ${
+                    isActive ? "scale-x-100" : "scale-x-0"
+                }`}
+                />
             </button>
             );
         })}
@@ -79,36 +84,41 @@ return (
         {/* ปุ่ม Hamburger บนมือถือ */}
         <button
         onClick={() => setMobileOpen(!mobileOpen)}
-        className="rounded-lg p-2 text-brand-sand hover:bg-white/10 hover:text-brand-cream md:hidden cursor-pointer"
+        className="p-1.5 text-brand-sand/85 transition-colors hover:text-brand-cream md:hidden cursor-pointer"
         aria-label="Toggle Menu"
         >
-        {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+        {mobileOpen ? (
+            <X className="h-5 w-5 stroke-[1.5]" />
+        ) : (
+            <Menu className="h-5 w-5 stroke-[1.5]" />
+        )}
         </button>
     </div>
 
     {/* เมนู Dropdown บนมือถือ */}
     {mobileOpen && (
-        <div className="border-t border-brand-sand/20 bg-brand-dark px-4 py-3 md:hidden">
-        <div className="flex flex-col gap-1.5">
+        <div className="border-t border-brand-sand/15 bg-brand-dark px-6 py-3.5 md:hidden">
+        <nav className="flex flex-col divide-y divide-brand-sand/10">
             {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
             const isActive = activePage === item.id;
             return (
                 <button
                 key={item.id}
                 onClick={() => handleSelect(item.id)}
-                className={`flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                className={`flex items-center justify-between py-2.5 text-left text-xs font-medium tracking-[0.22em] uppercase transition-colors cursor-pointer ${
                     isActive
-                    ? "bg-brand-accent text-brand-cream"
-                    : "text-brand-sand hover:bg-white/10 hover:text-brand-cream"
+                    ? "text-brand-accent"
+                    : "text-brand-sand/80 hover:text-brand-cream"
                 }`}
                 >
-                <Icon className="h-4 w-4" />
-                {item.label}
+                <span>{item.label}</span>
+                {isActive && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-brand-accent" />
+                )}
                 </button>
             );
             })}
-        </div>
+        </nav>
         </div>
     )}
     </header>
