@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
 ArrowRight,
 ArrowUpRight,
 AlertCircle,
 Check,
+ChevronLeft,
+ChevronRight,
 MapPin,
 Package,
 ShieldCheck,
@@ -24,156 +26,224 @@ eyebrow: "LIMITED EDITION • ENGINEERING, KMITL",
 title: "KWOLF JERSEY",
 subtitle: "2026 OFFICIAL COLLECTION",
 description:
-    "เสื้อเจอร์ซีย์ประจำ ROOM K คณะวิศวกรรมศาสตร์ สจล. ตัดเย็บด้วยแพทเทิร์นมาตรฐานสวมใส่สบาย พร้อมบริการสกรีนชื่อและหมายเลขประจำตัวด้านหลังฟรี เลือกได้ 3 เฉดสี ครอบคลุมไซส์ XS ถึง 10XL",
-preorderNote: "เปิดรับพรีออเดอร์อย่างเป็นทางการ • ติดตามวันปิดรอบได้ทาง IG @kwolf_gangster",
+    "เสื้อเจอร์ซีย์ประจำชมรม KWOLF คณะวิศวกรรมศาสตร์ สจล. ตัดเย็บด้วยแพทเทิร์นมาตรฐานสวมใส่สบาย พร้อมบริการสกรีนชื่อและหมายเลขประจำตัวด้านหลังฟรี เลือกได้ 3 เฉดสี ครอบคลุมไซส์ XS ถึง 10XL",
+preorderNote:
+    "เปิดรับพรีออเดอร์อย่างเป็นทางการ • ติดตามวันปิดรอบได้ทาง IG @kwolf_gangster",
 };
+
+// =========================================================
+// รูปภาพโปรโมทสำหรับ Carousel ด้านบน (เพิ่ม/แก้ URL รูปตรงนี้ได้เลย)
+// สามารถวางไฟล์รูปใน frontend/public/ แล้วใส่เป็น "/promo1.jpg" ได้ทันที
+// =========================================================
+const HERO_PROMO_SLIDES = [
+{
+    src: "/promo_1.jpeg",
+    alt: "KWOLF Lookbook 01",
+    position: "center 50%"
+},
+{
+    src: "/promo_2.jpeg",
+    alt: "KWOLF Lookbook 02",
+    position: "center 50%"
+},
+{
+    src: "/promo_3.jpeg",
+    alt: "KWOLF Lookbook 03",
+    position: "center 35%"
+},
+{
+    src: "/promo_4.jpeg",
+    alt: "KWOLF Lookbook 04",
+    position: "center 50%"
+},
+{
+    src: "/promo_5.jpeg",
+    alt: "KWOLF Lookbook 05",
+    position: "center 50%"
+},
+{
+    src: "/promo_6.jpeg",
+    alt: "KWOLF Lookbook 06",
+    position: "center 50%"
+}
+];
 
 export default function HomePage({ onNavigate }) {
-const [selectedStyleId, setSelectedStyleId] = useState(SHIRT_STYLES[0].id);
-const [imageSide, setImageSide] = useState(0); // 0 = ด้านหน้า, 1 = ด้านหลัง
+// สถานะของ Promo Carousel ด้านบน
+const [promoIndex, setPromoIndex] = useState(0);
+const [isPaused, setIsPaused] = useState(false);
 
-const currentStyle =
-    SHIRT_STYLES.find((s) => s.id === selectedStyleId) || SHIRT_STYLES[0];
+const totalSlides = HERO_PROMO_SLIDES.length;
 
-const handleStyleChange = (styleId) => {
-    setSelectedStyleId(styleId);
-    setImageSide(0);
+const nextSlide = () => {
+    setPromoIndex((prev) => (prev + 1) % totalSlides);
 };
+
+const prevSlide = () => {
+    setPromoIndex((prev) => (prev - 1 + totalSlides) % totalSlides);
+};
+
+// เลื่อนรูปโปรโมทอัตโนมัติทุก 5 วินาที (หยุดเมื่อเอาเมาส์ชี้)
+useEffect(() => {
+    if (totalSlides <= 1 || isPaused) return;
+    const timer = setInterval(() => {
+    setPromoIndex((prev) => (prev + 1) % totalSlides);
+    }, 5000);
+    return () => clearInterval(timer);
+}, [totalSlides, isPaused]);
+
+const activePromo = HERO_PROMO_SLIDES[promoIndex] || HERO_PROMO_SLIDES[0];
 
 return (
     <div className="w-full overflow-x-hidden">
-    {/* =========================================================
-        1. FULL-BLEED LUXURY HERO SECTION
-    ========================================================= */}
-    <section className="relative w-full bg-brand-dark text-brand-cream">
-        <div className="mx-auto grid min-h-[82vh] max-w-7xl grid-cols-1 items-center gap-12 px-6 py-14 sm:px-10 lg:grid-cols-12 lg:py-20">
-        {/* ฝั่งซ้าย: Editorial Typography */}
-        <div className="space-y-8 lg:col-span-6">
-            <div className="space-y-4">
-            <p className="text-xs font-medium tracking-[0.28em] text-brand-accent uppercase">
-                {CAMPAIGN_INFO.eyebrow}
-            </p>
-            <h1 className="text-4xl font-bold leading-[1.1] tracking-tight text-brand-cream sm:text-6xl lg:text-7xl">
-                {CAMPAIGN_INFO.title}
-                <span className="mt-2 block text-xl font-light tracking-[0.22em] text-brand-sand sm:text-2xl">
-                {CAMPAIGN_INFO.subtitle}
-                </span>
-            </h1>
-            </div>
-
-            <div className="h-px w-20 bg-brand-accent" />
-
-            <p className="max-w-xl text-sm leading-relaxed font-light text-brand-sand/90 sm:text-base">
-            {CAMPAIGN_INFO.description}
-            </p>
-
-            {/* ราคาแบบมินิมอลหรูหรา */}
-            <div className="flex flex-wrap items-baseline gap-4 pt-1">
-            <span className="text-4xl font-semibold tracking-tight text-brand-cream sm:text-5xl">
-                ฿{SHIRT_PRICE}
-            </span>
-            <span className="text-xs tracking-wider text-brand-sand/80 uppercase">
-                THB / PIECE • FREE NAME & NUMBER PRINT
-            </span>
-            </div>
-
-            {/* ปุ่ม Action */}
-            <div className="flex flex-col gap-4 pt-2 sm:flex-row sm:items-center">
-            <button
-                onClick={() => onNavigate("order")}
-                className="group inline-flex items-center justify-center gap-3 bg-brand-accent px-8 py-4 text-sm font-medium tracking-[0.15em] text-brand-cream uppercase transition-all hover:bg-brand-accent-hover cursor-pointer"
-            >
-                <span>สั่งพรีออเดอร์เลย</span>
-                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-            </button>
-
-            <button
-                onClick={() => onNavigate("track")}
-                className="inline-flex items-center justify-center gap-2 border border-brand-sand/40 px-8 py-4 text-sm font-medium tracking-[0.15em] text-brand-cream uppercase transition-colors hover:border-brand-cream hover:bg-white/5 cursor-pointer"
-            >
-                <span>ติดตามสถานะ</span>
-            </button>
-            </div>
-
-            <p className="pt-2 text-xs tracking-wide text-brand-sand/70">
-            {CAMPAIGN_INFO.preorderNote}
-            </p>
-        </div>
-
-        {/* ฝั่งขวา: Lookbook Showcase แบบไร้กรอบหนา */}
-        <div className="lg:col-span-6">
-            <div className="mx-auto max-w-lg space-y-5">
-            <div className="relative aspect-[4/5] w-full overflow-hidden bg-brand-cream/5">
-                <img
-                src={currentStyle.images[imageSide] || currentStyle.images[0]}
-                alt={currentStyle.name}
-                className="h-full w-full object-cover transition-all duration-500"
-                />
-
-                {/* ปุ่มสลับมุมมอง Front / Back มุมขวาล่าง */}
-                {currentStyle.images.length > 1 && (
-                <div className="absolute bottom-4 right-4 flex border border-brand-sand/30 bg-brand-dark/90 backdrop-blur-xs">
-                    <button
-                    onClick={() => setImageSide(0)}
-                    className={`px-4 py-2 text-[11px] font-medium tracking-[0.2em] uppercase transition-colors cursor-pointer ${
-                        imageSide === 0
-                        ? "bg-brand-accent text-brand-cream"
-                        : "text-brand-sand hover:text-brand-cream"
-                    }`}
-                    >
-                    FRONT
-                    </button>
-                    <button
-                    onClick={() => setImageSide(1)}
-                    className={`px-4 py-2 text-[11px] font-medium tracking-[0.2em] uppercase transition-colors cursor-pointer ${
-                        imageSide === 1
-                        ? "bg-brand-accent text-brand-cream"
-                        : "text-brand-sand hover:text-brand-cream"
-                    }`}
-                    >
-                    BACK
-                    </button>
-                </div>
-                )}
-            </div>
-
-            {/* แถบเลือกสีสไตล์ Boutique */}
-            <div className="flex items-center justify-between border-b border-brand-sand/20 pb-4">
-                <div>
-                <span className="block text-[10px] tracking-[0.25em] text-brand-sand/70 uppercase">
-                    SELECTED COLORWAY
-                </span>
-                <span className="mt-0.5 block text-sm font-medium tracking-wide text-brand-cream">
-                    {currentStyle.name}
-                </span>
+        {/* =========================================================
+            1. FULL-BLEED SPLIT-SCREEN LUXURY HERO SECTION (FULL VIEWPORT)
+      ========================================================= */}
+        <section className="relative w-full overflow-hidden bg-brand-dark text-brand-cream">
+            <div className="grid w-full grid-cols-1 lg:h-[calc(100dvh-88px)] lg:min-h-[560px] lg:grid-cols-12">
+            {/* ฝั่งซ้าย (5 ส่วน): Editorial Typography */}
+            <div className="relative z-10 flex flex-col justify-center px-6 py-16 sm:px-12 lg:col-span-5 lg:py-20 lg:pl-16 xl:pl-24">
+                <div className="max-w-lg space-y-8">
+                <div className="space-y-4">
+                    <p className="text-xs font-medium tracking-[0.28em] text-brand-accent uppercase">
+                    {CAMPAIGN_INFO.eyebrow}
+                    </p>
+                    <h1 className="text-4xl font-bold leading-[1.15] tracking-tight text-brand-cream sm:text-6xl xl:text-7xl">
+                    {CAMPAIGN_INFO.title}
+                    <span className="mt-2 block text-lg font-light tracking-[0.22em] text-brand-sand sm:text-xl">
+                        {CAMPAIGN_INFO.subtitle}
+                    </span>
+                    </h1>
                 </div>
 
-                <div className="flex items-center gap-3">
-                {SHIRT_STYLES.map((style) => {
-                    const active = style.id === selectedStyleId;
-                    return (
+                <div className="h-px w-20 bg-brand-accent" />
+
+                <p className="text-sm leading-relaxed font-light text-brand-sand/90 sm:text-base">
+                    {CAMPAIGN_INFO.description}
+                </p>
+
+                {/* ราคา */}
+                <div className="flex flex-wrap items-baseline gap-4 pt-1">
+                    <span className="font-luxury text-4xl font-semibold tracking-tight text-brand-cream sm:text-5xl">
+                    ฿{SHIRT_PRICE}
+                    </span>
+                    <span className="text-xs tracking-wider text-brand-sand/80 uppercase">
+                    THB / PIECE • FREE NAME & NUMBER PRINT
+                    </span>
+                </div>
+
+                {/* ปุ่ม Action */}
+                <div className="flex flex-col gap-4 pt-2 sm:flex-row sm:items-center">
                     <button
-                        key={style.id}
-                        onClick={() => handleStyleChange(style.id)}
-                        title={style.shortName}
-                        className={`h-7 w-7 rounded-full transition-all cursor-pointer ${
-                        active
-                            ? "scale-110 ring-2 ring-brand-accent ring-offset-2 ring-offset-brand-dark"
-                            : "opacity-75 hover:opacity-100"
-                        }`}
-                        style={{ backgroundColor: style.colorHex }}
+                    onClick={() => onNavigate("order")}
+                    className="group inline-flex items-center justify-center gap-3 bg-brand-accent px-8 py-4 text-sm font-medium tracking-[0.15em] text-brand-cream uppercase transition-all hover:bg-brand-accent-hover cursor-pointer"
+                    >
+                    <span>สั่งพรีออเดอร์เลย</span>
+                    <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+                    </button>
+
+                    <button
+                    onClick={() => onNavigate("track")}
+                    className="inline-flex items-center justify-center gap-2 border border-brand-sand/40 px-8 py-4 text-sm font-medium tracking-[0.15em] text-brand-cream uppercase transition-colors hover:border-brand-cream hover:bg-white/5 cursor-pointer"
+                    >
+                    <span>ติดตามสถานะ</span>
+                    </button>
+                </div>
+
+                <p className="pt-2 text-xs tracking-wide text-brand-sand/70">
+                    {CAMPAIGN_INFO.preorderNote}
+                </p>
+                </div>
+            </div>
+
+            {/* ฝั่งขวา (7 ส่วน): Full-Bleed Lookbook Carousel (Crossfade นุ่มนวล ตำแหน่งนิ่งทุกใบ) */}
+            <div
+                className="group relative h-[460px] w-full overflow-hidden sm:h-[560px] lg:col-span-7 lg:h-full"
+                onMouseEnter={() => setIsPaused(true)}
+                onMouseLeave={() => setIsPaused(false)}
+            >
+                {HERO_PROMO_SLIDES.map((slide, idx) => {
+                const isActive = idx === promoIndex;
+                return (
+                    <img
+                    key={idx}
+                    src={slide.src}
+                    alt={slide.alt}
+                    style={{
+                        objectPosition: slide.position || "center top",
+                    }}
+                    className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out ${
+                        isActive ? "opacity-100 z-0" : "opacity-0 pointer-events-none"
+                    }`}
                     />
-                    );
+                );
                 })}
+
+                {/* ไล่เฉดสีจากฝั่งซ้าย (#4A4947) ให้ขอบซ้ายของรูปละลายกลืนกับฝั่งตัวหนังสือ */}
+                <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-36 bg-gradient-to-r from-brand-dark via-brand-dark/65 to-transparent lg:block" />
+                {/* ไล่เฉดด้านบนสำหรับหน้าจอมือถือ */}
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-brand-dark to-transparent lg:hidden" />
+                {/* ไล่เฉดด้านล่างสำหรับตัวเลขสไลด์และแถบขีด */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+
+                {/* ปุ่มลูกศรซ้าย - ขวา แบบโปร่งแสงไร้กรอบ */}
+                {totalSlides > 1 && (
+                <>
+                    <button
+                    type="button"
+                    onClick={prevSlide}
+                    aria-label="Previous promo image"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-black/25 p-2.5 text-brand-cream/85 opacity-80 backdrop-blur-xs transition-all hover:scale-105 hover:bg-black/50 hover:text-white hover:opacity-100 cursor-pointer lg:left-16"
+                    >
+                    <ChevronLeft className="h-5 w-5 stroke-[1.75]" />
+                    </button>
+                    <button
+                    type="button"
+                    onClick={nextSlide}
+                    aria-label="Next promo image"
+                    className="absolute right-5 top-1/2 -translate-y-1/2 rounded-full bg-black/25 p-2.5 text-brand-cream/85 opacity-80 backdrop-blur-xs transition-all hover:scale-105 hover:bg-black/50 hover:text-white hover:opacity-100 cursor-pointer"
+                    >
+                    <ChevronRight className="h-5 w-5 stroke-[1.75]" />
+                    </button>
+                </>
+                )}
+
+                {/* แถบขีดบอกตำแหน่งสไลด์ + ตัวเลขลำดับด้านล่างขวา */}
+                <div className="absolute inset-x-6 bottom-6 flex items-center justify-between lg:left-16 lg:right-10">
+                {totalSlides > 1 ? (
+                    <div className="flex items-center gap-2">
+                    {HERO_PROMO_SLIDES.map((_, idx) => {
+                        const active = idx === promoIndex;
+                        return (
+                        <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setPromoIndex(idx)}
+                            aria-label={`Go to slide ${idx + 1}`}
+                            className={`h-1 transition-all cursor-pointer ${
+                            active
+                                ? "w-10 bg-brand-accent"
+                                : "w-5 bg-brand-cream/40 hover:bg-brand-cream/80"
+                            }`}
+                        />
+                        );
+                    })}
+                    </div>
+                ) : (
+                    <div />
+                )}
+
+                <span className="font-mono text-xs tracking-[0.2em] text-brand-cream/90">
+                    {String(promoIndex + 1).padStart(2, "0")} /{" "}
+                    {String(totalSlides).padStart(2, "0")}
+                </span>
                 </div>
             </div>
             </div>
-        </div>
-        </div>
-    </section>
+        </section>
 
     {/* =========================================================
-        2. EDITORIAL HIGHLIGHTS STRIP (เส้นแบ่งบางหรู เต็มความกว้าง)
+        2. EDITORIAL HIGHLIGHTS STRIP
     ========================================================= */}
     <section className="w-full border-b border-brand-sand bg-brand-cream">
         <div className="mx-auto grid max-w-7xl grid-cols-1 divide-y divide-brand-sand md:grid-cols-3 md:divide-x md:divide-y-0">
@@ -225,7 +295,7 @@ return (
     </section>
 
     {/* =========================================================
-        3. THE COLLECTION — 3 COLORWAYS (Lookbook Grid เต็มความกว้าง)
+        3. THE COLLECTION — 3 COLORWAYS (พร้อมปุ่มสลับ FRONT / BACK)
     ========================================================= */}
     <section className="w-full py-16 sm:py-24">
         <div className="mx-auto max-w-7xl px-6 sm:px-10">
@@ -234,7 +304,7 @@ return (
             <p className="text-xs font-semibold tracking-[0.25em] text-brand-accent uppercase">
                 THE COLORWAYS
             </p>
-            <h2 className="mt-1 text-3xl font-bold tracking-tight text-brand-dark sm:text-4xl">
+            <h2 className="mt-2.5 text-3xl font-bold tracking-tight text-brand-dark sm:text-4xl">
                 ทั้ง 3 เฉดสีในคอลเลกชัน
             </h2>
             </div>
@@ -248,61 +318,63 @@ return (
             </button>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-3">
-            {SHIRT_STYLES.map((style, index) => (
-            <div key={style.id} className="group flex flex-col">
-                <div className="relative aspect-[4/5] w-full overflow-hidden bg-brand-sand/30">
-                <img
-                    src={style.images[0]}
-                    alt={style.name}
-                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                />
-                <span className="absolute left-4 top-4 bg-brand-dark/85 px-3 py-1 text-[10px] font-medium tracking-[0.25em] text-brand-cream uppercase">
-                    0{index + 1}
-                </span>
-                </div>
-
-                <div className="mt-5 flex items-start justify-between gap-4 border-b border-brand-sand pb-5">
-                <div>
-                    <div className="flex items-center gap-2">
-                    <span
-                        className="h-3 w-3 rounded-full border border-brand-dark/30"
-                        style={{ backgroundColor: style.colorHex }}
+            <div className="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-3">
+                {SHIRT_STYLES.map((style, index) => (
+                <div key={style.id} className="group flex flex-col">
+                    <div className="relative aspect-square w-full overflow-hidden bg-brand-sand/25">
+                    <img
+                        src={style.images[0]}
+                        alt={style.name}
+                        className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                     />
-                    <h3 className="text-base font-semibold text-brand-dark">
-                        {style.name}
-                    </h3>
-                    </div>
-                    <p className="mt-1 text-sm font-medium text-brand-accent">
-                    ฿{style.price} THB
-                    </p>
-                </div>
 
-                <button
-                    onClick={() => onNavigate("order")}
-                    className="border border-brand-dark px-4 py-2 text-xs font-medium tracking-[0.15em] text-brand-dark uppercase transition-colors hover:bg-brand-dark hover:text-brand-cream cursor-pointer"
-                >
-                    เลือกสีนี้
-                </button>
+                    {/* ป้ายลำดับ 01, 02, 03 มุมซ้ายบน */}
+                    <span className="absolute left-4 top-4 bg-brand-dark/85 px-3 py-1 text-[10px] font-medium tracking-[0.25em] text-brand-cream uppercase">
+                        0{index + 1}
+                    </span>
+                    </div>
+
+                    <div className="mt-5 flex items-start justify-between gap-4 border-b border-brand-sand pb-5">
+                    <div>
+                        <div className="flex items-center gap-2">
+                        <span
+                            className="h-3 w-3 rounded-full border border-brand-dark/30"
+                            style={{ backgroundColor: style.colorHex }}
+                        />
+                        <h3 className="text-base font-semibold text-brand-dark">
+                            {style.name}
+                        </h3>
+                        </div>
+                        <p className="mt-1 text-sm font-medium text-brand-accent">
+                        ฿{style.price} THB
+                        </p>
+                    </div>
+
+                    <button
+                        onClick={() => onNavigate("order")}
+                        className="border border-brand-dark px-4 py-2 text-xs font-medium tracking-[0.15em] text-brand-dark uppercase transition-colors hover:bg-brand-dark hover:text-brand-cream cursor-pointer"
+                    >
+                        เลือกสีนี้
+                    </button>
+                    </div>
                 </div>
+                ))}
             </div>
-            ))}
-        </div>
         </div>
     </section>
 
     {/* =========================================================
-        4. SIZE GUIDE & SPECIFICATIONS (พื้นหลัง Warm Sand เต็มจอ)
+        4. SIZE GUIDE & SPECIFICATIONS
     ========================================================= */}
     <section className="w-full border-t border-brand-sand bg-brand-sand/30 py-16 sm:py-24">
         <div className="mx-auto max-w-7xl px-6 sm:px-10">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
-            {/* ตารางไซส์แบบ Clean Editorial Table */}
+            {/* ตารางไซส์ */}
             <div className="lg:col-span-7">
             <p className="text-xs font-semibold tracking-[0.25em] text-brand-accent uppercase">
                 MEASUREMENTS & PRICING
             </p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-brand-dark sm:text-3xl">
+            <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-brand-dark sm:text-3xl">
                 ตารางขนาดเสื้อ (XS – 10XL)
             </h2>
             <p className="mt-2 text-sm font-light text-brand-dark/75">
@@ -316,7 +388,9 @@ return (
                     <th className="py-3.5 pr-4 font-semibold">SIZE</th>
                     <th className="px-4 py-3.5 font-semibold">รอบอก (CHEST)</th>
                     <th className="px-4 py-3.5 font-semibold">ความยาว (LENGTH)</th>
-                    <th className="py-3.5 pl-4 text-right font-semibold">ราคา / ตัว</th>
+                    <th className="py-3.5 pl-4 text-right font-semibold">
+                        ราคา / ตัว
+                    </th>
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-brand-dark/10">
@@ -329,7 +403,9 @@ return (
                         {s.label}
                         </td>
                         <td className="px-4 py-3 text-brand-dark/85">{s.chest}</td>
-                        <td className="px-4 py-3 text-brand-dark/85">{s.length}</td>
+                        <td className="px-4 py-3 text-brand-dark/85">
+                        {s.length}
+                        </td>
                         <td className="py-3 pl-4 text-right font-medium">
                         {s.extraPrice === 0 ? (
                             <span className="text-brand-dark">฿{SHIRT_PRICE}</span>
@@ -360,7 +436,7 @@ return (
                 <p className="text-xs font-semibold tracking-[0.25em] text-brand-accent uppercase">
                     ORDER GUIDELINES
                 </p>
-                <h2 className="mt-1 text-2xl font-bold tracking-tight text-brand-dark sm:text-3xl">
+                <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-brand-dark sm:text-3xl">
                     เงื่อนไขการสกรีน & การรับสินค้า
                 </h2>
                 </div>

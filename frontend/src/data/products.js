@@ -9,8 +9,7 @@ export const SHIRT_STYLES = [
     colorHex: "#18181b",
     price: SHIRT_PRICE,
     images: [
-    "https://placehold.co/600x600/18181b/ffffff?text=KWOLF+BLACK+(Front)",
-    "https://placehold.co/600x600/27272a/ffffff?text=KWOLF+BLACK+(Back)",
+    "/black.jpeg"
     ],
 },
 {
@@ -20,8 +19,7 @@ export const SHIRT_STYLES = [
     colorHex: "#f8fafc",
     price: SHIRT_PRICE,
     images: [
-    "https://placehold.co/600x600/f8fafc/0f172a?text=KWOLF+WHITE+(Front)",
-    "https://placehold.co/600x600/e2e8f0/0f172a?text=KWOLF+WHITE+(Back)",
+    "/white.jpeg"
     ],
 },
 {
@@ -31,8 +29,7 @@ export const SHIRT_STYLES = [
     colorHex: "#1d4ed8",
     price: SHIRT_PRICE,
     images: [
-    "https://placehold.co/600x600/1d4ed8/ffffff?text=KWOLF+BLUE+(Front)",
-    "https://placehold.co/600x600/1e40af/ffffff?text=KWOLF+BLUE+(Back)",
+    "/blue.jpeg"
     ],
 },
 ];
