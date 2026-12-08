@@ -41,7 +41,7 @@ export default function App() {
             </p>
           </div>
           <p className="text-center sm:text-right">
-            ติดตามประกาศวันนัดรับและเลขพัสดุได้ที่{" "}
+            ติดตามประกาศวันนัดรับได้ที่{" "}
             <a
               href={CLUB_INFO.igUrl}
               target="_blank"
