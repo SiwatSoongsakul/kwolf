@@ -403,16 +403,31 @@ const handleSubmitOrder = async (e) => {
     }
 };
 
-// ดาวน์โหลดใบเสร็จเป็นไฟล์รูปภาพ PNG
+// ดาวน์โหลดใบเสร็จเป็นไฟล์รูปภาพ PNG (คงฟอนต์และสัดส่วนให้เป๊ะเหมือนหน้าเว็บ)
 const handleDownloadReceipt = async () => {
     if (!receiptRef.current || !receiptData) return;
     setDownloadingReceipt(true);
     try {
-    const dataUrl = await toPng(receiptRef.current, {
+    // 1. รอให้ฟอนต์ทั้งหมดบนหน้าเว็บโหลดเสร็จสมบูรณ์ก่อนแคปเจอร์
+    if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+    }
+
+    const node = receiptRef.current;
+    const rect = node.getBoundingClientRect();
+
+    const dataUrl = await toPng(node, {
         cacheBust: true,
         pixelRatio: 2,
         backgroundColor: "#FFFFFF",
+        width: rect.width,
+        height: rect.height,
+        style: {
+        margin: "0",
+        transform: "none",
+        },
     });
+
     const link = document.createElement("a");
     link.download = `KWOLF-Receipt-${receiptData.order_id}.png`;
     link.href = dataUrl;
