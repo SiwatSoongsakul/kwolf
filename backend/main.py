@@ -230,7 +230,12 @@ async def create_order(
     payment_status = "VERIFIED"
 
     upload_res = cloudinary.uploader.upload(
-        img_bytes, folder="club_shirt_slips"
+        img_bytes,
+        folder="club_shirt_slips",
+        transformation=[
+            {"width": 1000, "crop": "limit"},
+            {"quality": "auto:good", "fetch_format": "auto"},
+        ],
     )
     slip_url = upload_res["secure_url"]
 
