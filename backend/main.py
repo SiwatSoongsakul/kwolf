@@ -10,7 +10,6 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 import gspread
 from pydantic import BaseModel
-from slip_scanner import extract_slip
 import os
 from dotenv import load_dotenv
 
@@ -67,9 +66,6 @@ except gspread.WorksheetNotFound:
 order_lock = asyncio.Lock()
 inquiry_lock = asyncio.Lock()
 
-existing_refs_cache = set(
-    ref for ref in sheet.col_values(10)[1:] if ref and ref != "NO_QR_DETECTED"
-)
 current_order_count = len(sheet.col_values(1)[1:])
 current_inquiry_count = len(inquiry_sheet.col_values(1)[1:])
 
@@ -218,36 +214,10 @@ async def create_order(
         )
 
     img_bytes = await slip_file.read()
-    # ส่ง expected_amount=float(total_price) และเช็ก key "valid_qr" ตาม slip_scanner.py
-    slip = extract_slip(img_bytes, float(total_price))
+    if not img_bytes:
+        raise HTTPException(status_code=400, detail="กรุณาอัปโหลดรูปสลิปการโอนเงิน")
 
-    is_valid_qr = slip.get("valid_qr", False)
-    ref_id = slip.get("ref_id") or "NO_QR_DETECTED"
-    ocr_amount = slip.get("ocr_amount")
-
-    # 1. กรณีไม่พบ Mini-QR Code ของสลิปธนาคาร
-    if not is_valid_qr:
-        raise HTTPException(
-            status_code=400,
-            detail="ไม่พบ QR Code บนสลิป กรุณาอัปโหลดรูปสลิปธนาคารต้นฉบับที่ชัดเจน",
-        )
-
-    # 2. กรณีสลิปซ้ำ
-    if ref_id in existing_refs_cache:
-        raise HTTPException(
-            status_code=400,
-            detail="สลิปนี้ถูกใช้ไปแล้ว (Duplicated Slip)",
-        )
-
-    # 3. กรณีอ่านยอดเงินไม่ออก หรือยอดเงินไม่ตรงกับราคาที่ต้องชำระ
-    if not slip.get("amount_match"):
-        detected_text = f"{ocr_amount:,.2f} บาท" if ocr_amount is not None else "ไม่สามารถอ่านยอดเงินได้"
-        raise HTTPException(
-            status_code=400,
-            detail=f"ยอดเงินในสลิปไม่ตรงกับยอดชำระ (ยอดที่ต้องชำระ {total_price:,} บาท / ตรวจพบบนสลิป: {detected_text})",
-        )
-
-    payment_status = "VERIFIED"
+    payment_status = "PENDING_VERIFY"
 
     upload_res = cloudinary.uploader.upload(
         img_bytes,
@@ -260,9 +230,6 @@ async def create_order(
     slip_url = upload_res["secure_url"]
 
     async with order_lock:
-        if is_valid_qr and ref_id in existing_refs_cache:
-            raise HTTPException(status_code=400, detail="Duplicated Slip (สลิปนี้ถูกใช้ไปแล้ว)")
-
         current_order_count += 1
         order_id = f"ORD-{current_order_count:03d}"
         track_id = secrets.token_hex(3)
@@ -278,8 +245,8 @@ async def create_order(
             items_json,        # G: items_json
             total_price,       # H: total_price
             slip_url,          # I: slip_url
-            ref_id,            # J: slip_ref_id
-            ocr_amount,        # K: ocr_amount
+            "MANUAL_CHECK",    # J: slip_ref_id
+            "",                # K: ocr_amount
             payment_status,    # L: payment_status
             "UNCLAIMED",       # M: pickup_status
             clean_email,       # N: email
@@ -287,9 +254,6 @@ async def create_order(
             clean_address,     # P: shipping_address
         ]
         sheet.append_row(new_row)
-
-        if is_valid_qr:
-            existing_refs_cache.add(ref_id)
 
     return {
         "message": "Complete",
