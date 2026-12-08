@@ -122,6 +122,7 @@ def validate_buyer_info(
 
     return clean_id, clean_phone, clean_email, clean_delivery, clean_address
 
+
 SHIRT_BASE_PRICE = 359
 SHIPPING_FEE = 50
 SIZE_EXTRA_PRICES = {
@@ -130,8 +131,26 @@ SIZE_EXTRA_PRICES = {
     "6XL": 50, "7XL": 50, "8XL": 50, "9XL": 50, "10XL": 50,
 }
 
+
+def get_bulk_base_price(total_qty: int) -> int:
+    """คำนวณราคาฐานต่อตัวตามจำนวนรวมในออเดอร์ (Bulk Order Pricing)"""
+    if total_qty >= 10:
+        return 325
+    if total_qty >= 5:
+        return 335
+    if total_qty >= 3:
+        return 340
+    return SHIRT_BASE_PRICE
+
+
 def calculate_expected_total(items_list: list, delivery_method: str) -> int:
+    total_qty = sum(int(item.get("qty", 0)) for item in items_list)
+    if total_qty <= 0:
+        raise ValueError("จำนวนเสื้อต้องมากกว่า 0")
+
+    base_price = get_bulk_base_price(total_qty)
     subtotal = 0
+
     for item in items_list:
         size = str(item.get("size", "")).strip().upper()
         qty = int(item.get("qty", 0))
@@ -144,11 +163,12 @@ def calculate_expected_total(items_list: list, delivery_method: str) -> int:
         if shirt_num != "-" and not re.match(r"^\d{1,3}$", shirt_num):
             raise ValueError("เบอร์สกรีนต้องเป็นตัวเลข 1-3 หลักเท่านั้น")
 
-        unit_price = SHIRT_BASE_PRICE + SIZE_EXTRA_PRICES[size]
+        unit_price = base_price + SIZE_EXTRA_PRICES[size]
         subtotal += unit_price * qty
 
     shipping = SHIPPING_FEE if delivery_method == "shipping" else 0
     return subtotal + shipping
+
 
 @app.post("/api/orders")
 async def create_order(
@@ -452,6 +472,7 @@ async def create_inquiry(req: InquiryRequest):
         "message": "ส่งข้อความสอบถามเรียบร้อยแล้ว",
         "inquiry_id": inquiry_id,
     }
+
 
 @app.get("/")
 def health_check():

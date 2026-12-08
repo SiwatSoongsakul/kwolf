@@ -23,6 +23,7 @@ ArrowRight,
 ArrowLeft,
 ChevronUp,
 X,
+Tag,
 } from "lucide-react";
 import {
 SHIRT_PRICE,
@@ -41,6 +42,14 @@ const CHECKOUT_STEPS = [
 { id: 2, label: "ข้อมูลผู้สั่ง", sub: "02" },
 { id: 3, label: "ชำระเงิน", sub: "03" },
 ];
+
+// คำนวณราคาฐานต่อตัวตามจำนวนรวมในตะกร้า (Bulk Order Pricing)
+function getBulkBasePrice(totalQty) {
+if (totalQty >= 10) return 325;
+if (totalQty >= 5) return 335;
+if (totalQty >= 3) return 340;
+return SHIRT_PRICE; // 359
+}
 
 export default function OrderPage({ onNavigate }) {
 // สถานะ Step ปัจจุบัน (1 | 2 | 3)
@@ -86,7 +95,7 @@ const [copiedOrderId, setCopiedOrderId] = useState(false);
 const receiptRef = useRef(null);
 const [downloadingReceipt, setDownloadingReceipt] = useState(false);
 
-// คำนวณราคาต่อชิ้น & ยอดรวม
+// คำนวณราคาต่อชิ้น (ฟอร์มเลือกเสื้อ) & ยอดรวมในตะกร้าพร้อมโปรโมชั่น
 const currentStyle =
     SHIRT_STYLES.find((s) => s.id === selectedStyleId) || SHIRT_STYLES[0];
 const currentSizeObj =
@@ -94,13 +103,43 @@ const currentSizeObj =
 const currentUnitPrice = SHIRT_PRICE + currentSizeObj.extraPrice;
 
 const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
-const subtotalPrice = cart.reduce(
+const activeBasePrice = getBulkBasePrice(totalQty);
+const discountPerShirt = SHIRT_PRICE - activeBasePrice;
+
+// ยอดรวมราคาปกติ (ก่อนหักส่วนลด Bulk)
+const regularSubtotal = cart.reduce(
     (sum, item) => sum + item.unitPrice * item.qty,
     0
 );
+
+// ยอดรวมหลังหักส่วนลด Bulk (คิดเรตฐานใหม่ + ค่าบวกเพิ่มไซส์พิเศษของแต่ละตัว)
+const subtotalPrice = cart.reduce((sum, item) => {
+    const extraPrice = item.unitPrice - SHIRT_PRICE;
+    const discountedUnitPrice = activeBasePrice + extraPrice;
+    return sum + discountedUnitPrice * item.qty;
+}, 0);
+
+const totalBulkSavings = regularSubtotal - subtotalPrice;
 const shippingCost =
     cart.length > 0 && deliveryMethod === "shipping" ? SHIPPING_FEE : 0;
 const totalPrice = subtotalPrice + shippingCost;
+
+// ข้อความแนะนำโปรโมชั่นถัดไป
+const getPromoHintText = () => {
+    if (totalQty === 0) {
+    return "สั่ง 3 ตัวขึ้นไป ลดเหลือ ฿340/ตัว • 5 ตัว ฿335/ตัว • 10 ตัว ฿325/ตัว";
+    }
+    if (totalQty < 3) {
+    return `เพิ่มอีก ${3 - totalQty} ตัว จะได้ราคาพิเศษ ฿340/ตัว (ประหยัด ฿57)`;
+    }
+    if (totalQty < 5) {
+    return `ได้เรต ฿340/ตัวแล้ว! เพิ่มอีก ${5 - totalQty} ตัว ลดเหลือ ฿335/ตัว`;
+    }
+    if (totalQty < 10) {
+    return `ได้เรต ฿335/ตัวแล้ว! เพิ่มอีก ${10 - totalQty} ตัว ลดสูงสุดเหลือ ฿325/ตัว`;
+    }
+    return "ปลดล็อกราคาพิเศษสูงสุด ฿325/ตัว แล้ว!";
+};
 
 // สร้าง Dynamic PromptPay QR อัตโนมัติเมื่อยอดรวมเปลี่ยน
 useEffect(() => {
@@ -177,7 +216,6 @@ const handleAddToCart = (e) => {
     const cleanName = customName.trim() || "-";
     const cleanNumber = trimmedNumber || "-";
 
-    // กรณีอยู่ในโหมดแก้ไขรายการเดิมในตะกร้า
     if (editingItemId) {
     const duplicateItem = cart.find(
         (item) =>
@@ -189,7 +227,6 @@ const handleAddToCart = (e) => {
     );
 
     if (duplicateItem) {
-        // หากแก้ไขแล้วตรงกับรายการอื่นที่มีอยู่แล้ว ให้รวมจำนวนเข้าด้วยกัน
         setCart(
         cart
             .filter((item) => item.id !== editingItemId)
@@ -224,7 +261,6 @@ const handleAddToCart = (e) => {
     return;
     }
 
-    // กรณีเพิ่มรายการใหม่ลงตะกร้า
     const existingIndex = cart.findIndex(
     (item) =>
         item.styleId === currentStyle.id &&
@@ -386,7 +422,6 @@ const handleSubmitOrder = async (e) => {
     setSubmitProgress(12);
     setSubmitStageText("กำลังอัปโหลดรูปสลิปการโอนเงิน...");
 
-    // จำลองความคืบหน้าแต่ละขั้นตอนระหว่างรอ Backend ประมวลผล (สูงสุด 94%)
     const progressTimer = setInterval(() => {
     setSubmitProgress((prev) => {
         if (prev < 35) {
@@ -420,7 +455,6 @@ const handleSubmitOrder = async (e) => {
     setSubmitProgress(100);
     setSubmitStageText("ตรวจสอบสำเร็จ! กำลังเปิดใบเสร็จ...");
 
-    // หน่วง 350ms ให้ผู้ใช้เห็นแถบเต็ม 100% ก่อนสลับไปหน้า E-Receipt
     setTimeout(() => {
         setReceiptData(data);
         setSubmitting(false);
@@ -438,12 +472,11 @@ const handleSubmitOrder = async (e) => {
     }
 };
 
-// ดาวน์โหลดใบเสร็จเป็นไฟล์รูปภาพ PNG (คงฟอนต์และสัดส่วนให้เป๊ะเหมือนหน้าเว็บ)
+// ดาวน์โหลดใบเสร็จเป็นไฟล์รูปภาพ PNG
 const handleDownloadReceipt = async () => {
     if (!receiptRef.current || !receiptData) return;
     setDownloadingReceipt(true);
     try {
-    // 1. รอให้ฟอนต์ทั้งหมดบนหน้าเว็บโหลดเสร็จสมบูรณ์ก่อนแคปเจอร์
     if (document.fonts && document.fonts.ready) {
         await document.fonts.ready;
     }
@@ -481,7 +514,6 @@ const handleDownloadReceipt = async () => {
 if (receiptData) {
     return (
     <div className="mx-auto max-w-2xl space-y-4 py-4">
-        {/* ส่วนใบเสร็จที่จะถูกจับภาพเป็นไฟล์ PNG */}
         <div
         ref={receiptRef}
         className="border border-brand-sand bg-white p-6 shadow-sm sm:p-10"
@@ -609,7 +641,6 @@ if (receiptData) {
         </div>
         </div>
 
-        {/* ปุ่ม Action ด้านล่าง (ไม่ถูกแคปติดไปในรูปใบเสร็จ) */}
         <div className="space-y-3 border border-brand-sand bg-white p-5 shadow-sm sm:px-10 sm:py-6">
         <button
             type="button"
@@ -676,6 +707,9 @@ const renderCartItemsList = () => {
     <div className="max-h-72 divide-y divide-brand-sand/70 overflow-y-auto pr-1">
         {cart.map((item) => {
         const isEditingThis = editingItemId === item.id;
+        const extraPrice = item.unitPrice - SHIRT_PRICE;
+        const effectiveUnitPrice = activeBasePrice + extraPrice;
+
         return (
             <div
             key={item.id}
@@ -745,15 +779,22 @@ const renderCartItemsList = () => {
                     </div>
                 ) : (
                     <p className="mt-0.5 text-[11px] text-brand-dark/65">
-                    จำนวน {item.qty} ตัว (฿{item.unitPrice}/ตัว)
+                    จำนวน {item.qty} ตัว (฿{effectiveUnitPrice}/ตัว)
                     </p>
                 )}
                 </div>
             </div>
 
-            <span className="text-xs font-bold text-brand-dark">
-                ฿{(item.unitPrice * item.qty).toLocaleString()}
-            </span>
+            <div className="text-right">
+                <span className="text-xs font-bold text-brand-dark">
+                ฿{(effectiveUnitPrice * item.qty).toLocaleString()}
+                </span>
+                {discountPerShirt > 0 && (
+                <p className="text-[10px] text-brand-dark/45 line-through">
+                    ฿{(item.unitPrice * item.qty).toLocaleString()}
+                </p>
+                )}
+            </div>
             </div>
         );
         })}
@@ -1117,9 +1158,9 @@ return (
                 <div>
                     <label className="block text-xs font-semibold text-brand-dark">
                     อีเมล *{" "}
-                        <span className="font-normal text-brand-dark/60">
-                            (บุคคลทั่วไปสามารถใช้ @gmail.com ได้)
-                        </span>
+                    <span className="font-normal text-brand-dark/60">
+                        (บุคคลทั่วไปสามารถใช้ @gmail.com ได้)
+                    </span>
                     </label>
                     <input
                     type="email"
@@ -1252,6 +1293,13 @@ return (
                 สแกนจ่ายยอดสุทธิ ฿{totalPrice.toLocaleString()}
                 </div>
 
+                {totalBulkSavings > 0 && (
+                <p className="mt-1 text-xs font-medium text-emerald-700">
+                    รวมส่วนลดสั่งหลายตัวแล้ว (ประหยัดไป ฿
+                    {totalBulkSavings.toLocaleString()})
+                </p>
+                )}
+
                 {qrDataUrl && (
                 <div className="mt-4 flex flex-col items-center">
                     <div className="border border-brand-sand bg-white p-3 shadow-xs">
@@ -1362,7 +1410,9 @@ return (
                 <div className="h-2 w-full overflow-hidden bg-brand-sand/70">
                     <div
                     className="h-full bg-brand-accent transition-all duration-500 ease-out"
-                    style={{ width: `${Math.min(100, Math.round(submitProgress))}%` }}
+                    style={{
+                        width: `${Math.min(100, Math.round(submitProgress))}%`,
+                    }}
                     />
                 </div>
 
@@ -1432,13 +1482,27 @@ return (
             )}
         </div>
 
+        {/* แถบสถานะโปรโมชั่น Bulk Order Pricing */}
+        <div className="flex items-start gap-2 border border-brand-sand bg-brand-cream/80 px-3 py-2 text-[11px] text-brand-dark">
+            <Tag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-accent" />
+            <span>{getPromoHintText()}</span>
+        </div>
+
         {renderCartItemsList()}
 
         <div className="space-y-2 border-t border-brand-sand pt-4 text-xs">
             <div className="flex justify-between text-brand-dark/80">
-            <span>ค่าเสื้อรวม ({totalQty} ตัว)</span>
-            <span>฿{subtotalPrice.toLocaleString()}</span>
+            <span>ค่าเสื้อราคาปกติ ({totalQty} ตัว)</span>
+            <span>฿{regularSubtotal.toLocaleString()}</span>
             </div>
+            {totalBulkSavings > 0 && (
+            <div className="flex justify-between font-medium text-emerald-700">
+                <span>
+                ส่วนลดสั่งหลายตัว (เรต ฿{activeBasePrice}/ตัว)
+                </span>
+                <span>−฿{totalBulkSavings.toLocaleString()}</span>
+            </div>
+            )}
             <div className="flex justify-between text-brand-dark/80">
             <span>
                 ค่าจัดส่ง (
@@ -1499,7 +1563,6 @@ return (
     {/* =====================================================
         MOBILE STICKY FOOTER CART & DRAWER (เฉพาะหน้าจอมือถือ < lg)
     ===================================================== */}
-    {/* Drawer รายการในตะกร้าแบบสไลด์ขึ้น */}
     {mobileCartOpen && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/55 lg:hidden">
         <div className="max-h-[82vh] w-full rounded-t-2xl bg-white p-5 shadow-2xl">
@@ -1533,13 +1596,24 @@ return (
             </div>
             </div>
 
+            <div className="mt-2.5 flex items-start gap-2 border border-brand-sand bg-brand-cream/80 px-3 py-2 text-[11px] text-brand-dark">
+            <Tag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-accent" />
+            <span>{getPromoHintText()}</span>
+            </div>
+
             <div className="my-2">{renderCartItemsList()}</div>
 
             <div className="space-y-1.5 border-t border-brand-sand pt-3 text-xs">
             <div className="flex justify-between text-brand-dark/75">
-                <span>ค่าเสื้อรวม ({totalQty} ตัว)</span>
-                <span>฿{subtotalPrice.toLocaleString()}</span>
+                <span>ค่าเสื้อราคาปกติ ({totalQty} ตัว)</span>
+                <span>฿{regularSubtotal.toLocaleString()}</span>
             </div>
+            {totalBulkSavings > 0 && (
+                <div className="flex justify-between font-medium text-emerald-700">
+                <span>ส่วนลดสั่งหลายตัว (เรต ฿{activeBasePrice}/ตัว)</span>
+                <span>−฿{totalBulkSavings.toLocaleString()}</span>
+                </div>
+            )}
             <div className="flex justify-between text-brand-dark/75">
                 <span>ค่าจัดส่ง</span>
                 <span>{shippingCost === 0 ? "ฟรี" : `฿${shippingCost}`}</span>
@@ -1590,6 +1664,11 @@ return (
             <div>
             <div className="flex items-center gap-1 text-[11px] text-brand-dark/70">
                 <span>ดูตะกร้าสินค้า</span>
+                {totalBulkSavings > 0 && (
+                <span className="font-semibold text-emerald-700">
+                    (ลด ฿{totalBulkSavings})
+                </span>
+                )}
                 <ChevronUp className="h-3.5 w-3.5" />
             </div>
             <p className="font-serif text-lg font-bold leading-tight text-brand-accent">

@@ -75,7 +75,7 @@ return (
             <span>SPECIAL OFFER • PRE-ORDER 8–28 DECEMBER 2026</span>
         </div>
         <h2 className="mt-2.5 font-serif text-2xl font-normal text-brand-dark sm:text-3xl">
-            โปรโมชั่นราคาพิเศษเมื่อสั่งหลายตัว (Bulk Order Pricing)
+            โปรโมชั่นพิเศษ
         </h2>
         <p className="mt-2 text-sm font-light text-brand-dark/80">
             รวมออเดอร์กับเพื่อน คละสี คละไซส์ และคละชื่อ–เบอร์สกรีนได้ทั้งหมดในคำสั่งซื้อเดียวกัน

@@ -67,18 +67,13 @@ const HERO_PROMO_SLIDES = [
 },
 ];
 
-const POPUP_IMAGES = [
-{ src: "/bulk_pricing.jpg", alt: "Bulk Order Pricing Promotion" },
-{ src: "/pricing_cover.jpg", alt: "KWOLF Pre-order 8-28 December 2026" },
-];
-
 export default function HomePage({ onNavigate }) {
 const [promoIndex, setPromoIndex] = useState(0);
 const [isPaused, setIsPaused] = useState(false);
 
-// สถานะ Pop-up โปรโมชั่น
+// สถานะ Pop-up โปรโมชั่น + แอนิเมชั่นเปิด-ปิด
 const [showPromoPopup, setShowPromoPopup] = useState(false);
-const [popupSlide, setPopupSlide] = useState(0);
+const [popupAnimateIn, setPopupAnimateIn] = useState(false);
 
 const totalSlides = HERO_PROMO_SLIDES.length;
 
@@ -98,77 +93,68 @@ useEffect(() => {
     return () => clearInterval(timer);
 }, [totalSlides, isPaused]);
 
-// แสดง Pop-up โปรโมชั่นอัตโนมัติเมื่อเข้าหน้าแรกครั้งแรกของ Session
+// แสดง Pop-up โปรโมชั่นอัตโนมัติพร้อมแอนิเมชั่น
 useEffect(() => {
     const hasSeenPromo = sessionStorage.getItem("kwolf_seen_promo_popup");
     if (!hasSeenPromo) {
-    const timer = setTimeout(() => {
+    const openTimer = setTimeout(() => {
         setShowPromoPopup(true);
+        requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            setPopupAnimateIn(true);
+        });
+        });
     }, 450);
-    return () => clearTimeout(timer);
+    return () => clearTimeout(openTimer);
     }
 }, []);
 
-const handleClosePopup = () => {
-    setShowPromoPopup(false);
+const handleClosePopup = (callback) => {
+    setPopupAnimateIn(false);
     sessionStorage.setItem("kwolf_seen_promo_popup", "true");
+    setTimeout(() => {
+    setShowPromoPopup(false);
+    if (typeof callback === "function") callback();
+    }, 280);
 };
 
 return (
     <div className="w-full overflow-x-hidden">
     {/* =========================================================
-        0. PROMOTION POP-UP MODAL
+        0. PROMOTION POP-UP MODAL (เฉพาะรายละเอียดโปรโมชั่น + แอนิเมชั่น)
     ========================================================= */}
     {showPromoPopup && (
         <div
-        onClick={handleClosePopup}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs animate-fade-in"
+        onClick={() => handleClosePopup()}
+        className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-300 ease-out ${
+            popupAnimateIn
+            ? "bg-black/75 backdrop-blur-xs opacity-100"
+            : "bg-black/0 backdrop-blur-none opacity-0"
+        }`}
         >
         <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md overflow-hidden border border-brand-sand/30 bg-brand-cream shadow-2xl"
+            className={`relative w-full max-w-md overflow-hidden border border-brand-sand/40 bg-brand-cream shadow-2xl transition-all duration-300 ease-out ${
+            popupAnimateIn
+                ? "translate-y-0 scale-100 opacity-100"
+                : "translate-y-6 scale-95 opacity-0"
+            }`}
         >
             {/* ปุ่มกากบาทปิด Pop-up มุมขวาบน */}
             <button
             type="button"
-            onClick={handleClosePopup}
+            onClick={() => handleClosePopup()}
             aria-label="ปิดหน้าต่างโปรโมชั่น"
-            className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-brand-dark/80 text-brand-cream transition-colors hover:bg-brand-accent cursor-pointer"
+            className="group absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-brand-dark/85 text-brand-cream shadow-md transition-all duration-200 hover:scale-110 hover:bg-brand-accent cursor-pointer"
             >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90" />
             </button>
 
-            {/* แท็บสลับดูรูปโปรโมชั่น 2 รูป */}
-            <div className="flex border-b border-brand-sand bg-brand-dark text-[11px] font-medium tracking-[0.15em] uppercase">
-            <button
-                type="button"
-                onClick={() => setPopupSlide(0)}
-                className={`flex-1 py-2.5 text-center transition-colors cursor-pointer ${
-                popupSlide === 0
-                    ? "bg-brand-accent text-brand-cream"
-                    : "text-brand-sand/75 hover:text-brand-cream"
-                }`}
-            >
-                ราคาพิเศษสั่งยกแก๊ง
-            </button>
-            <button
-                type="button"
-                onClick={() => setPopupSlide(1)}
-                className={`flex-1 py-2.5 text-center transition-colors cursor-pointer ${
-                popupSlide === 1
-                    ? "bg-brand-accent text-brand-cream"
-                    : "text-brand-sand/75 hover:text-brand-cream"
-                }`}
-            >
-                รอบพรีออเดอร์
-            </button>
-            </div>
-
-            {/* รูปภาพโปรโมชั่น */}
-            <div className="max-h-[65vh] overflow-y-auto bg-white">
+            {/* รูปภาพโปรโมชั่น Bulk Order Pricing */}
+            <div className="max-h-[72vh] overflow-y-auto bg-white">
             <img
-                src={POPUP_IMAGES[popupSlide].src}
-                alt={POPUP_IMAGES[popupSlide].alt}
+                src="/bulk_pricing.jpg"
+                alt="Bulk Order Pricing Promotion"
                 className="block h-auto w-full"
             />
             </div>
@@ -177,11 +163,8 @@ return (
             <div className="flex items-center justify-between gap-3 border-t border-brand-sand bg-brand-cream px-4 py-3">
             <button
                 type="button"
-                onClick={() => {
-                handleClosePopup();
-                onNavigate("size");
-                }}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-dark underline underline-offset-4 hover:text-brand-accent cursor-pointer"
+                onClick={() => handleClosePopup(() => onNavigate("size"))}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-dark underline underline-offset-4 transition-colors hover:text-brand-accent cursor-pointer"
             >
                 <Tag className="h-3.5 w-3.5 text-brand-accent" />
                 <span>ดูรายละเอียดไซส์ &amp; ราคา</span>
@@ -189,14 +172,11 @@ return (
 
             <button
                 type="button"
-                onClick={() => {
-                handleClosePopup();
-                onNavigate("order");
-                }}
-                className="inline-flex items-center gap-2 bg-brand-dark px-5 py-2.5 text-xs font-semibold tracking-[0.15em] text-brand-cream uppercase transition-colors hover:bg-brand-accent cursor-pointer"
+                onClick={() => handleClosePopup(() => onNavigate("order"))}
+                className="group inline-flex items-center gap-2 bg-brand-dark px-5 py-2.5 text-xs font-semibold tracking-[0.15em] text-brand-cream uppercase transition-colors hover:bg-brand-accent cursor-pointer"
             >
                 <span>สั่งซื้อเลย</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
             </button>
             </div>
         </div>
