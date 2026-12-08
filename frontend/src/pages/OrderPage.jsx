@@ -1066,7 +1066,10 @@ return (
 
                 <div>
                     <label className="block text-xs font-semibold text-brand-dark">
-                    อีเมล *
+                    อีเมล *{" "}
+                        <span className="font-normal text-brand-dark/60">
+                            (บุคคลทั่วไปสามารถใช้ @gmail.com ได้)
+                        </span>
                     </label>
                     <input
                     type="email"
