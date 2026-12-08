@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Navbar from "./components/Navbar";
 import HomePage from "./pages/HomePage";
+import SizeDetailPage from "./pages/SizeDetailPage";
 import OrderPage from "./pages/OrderPage";
 import TrackPage from "./pages/TrackPage";
 import AboutPage from "./pages/AboutPage";
@@ -23,6 +24,7 @@ export default function App() {
 
         {activePage !== "home" && (
           <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:py-12">
+            {activePage === "size" && <SizeDetailPage onNavigate={setActivePage} />}
             {activePage === "order" && <OrderPage onNavigate={handleNavigate} />}
             {activePage === "track" && <TrackPage onNavigate={handleNavigate} />}
             {activePage === "about" && <AboutPage onNavigate={handleNavigate} />}

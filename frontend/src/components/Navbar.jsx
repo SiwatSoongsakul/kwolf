@@ -3,10 +3,11 @@ import { Menu, X } from "lucide-react";
 import { CLUB_INFO } from "../data/products";
 
 const NAV_ITEMS = [
-{ id: "home", label: "Home" },
-{ id: "order", label: "Pre-order" },
-{ id: "track", label: "Tracking" },
-{ id: "about", label: "About" },
+    { id: "home", label: "Home" },
+    { id: "size", label: "Size & Detail" },
+    { id: "order", label: "Pre-order" },
+    { id: "track", label: "Tracking" },
+    { id: "about", label: "About" },
 ];
 
 export default function Navbar({ activePage, onNavigate }) {
