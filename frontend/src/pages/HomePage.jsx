@@ -10,6 +10,8 @@ MapPin,
 Package,
 ShieldCheck,
 Sparkles,
+Tag,
+X,
 } from "lucide-react";
 import {
 SHIRT_PRICE,
@@ -65,9 +67,18 @@ const HERO_PROMO_SLIDES = [
 },
 ];
 
+const POPUP_IMAGES = [
+{ src: "/bulk_pricing.jpg", alt: "Bulk Order Pricing Promotion" },
+{ src: "/pricing_cover.jpg", alt: "KWOLF Pre-order 8-28 December 2026" },
+];
+
 export default function HomePage({ onNavigate }) {
 const [promoIndex, setPromoIndex] = useState(0);
 const [isPaused, setIsPaused] = useState(false);
+
+// สถานะ Pop-up โปรโมชั่น
+const [showPromoPopup, setShowPromoPopup] = useState(false);
+const [popupSlide, setPopupSlide] = useState(0);
 
 const totalSlides = HERO_PROMO_SLIDES.length;
 
@@ -87,8 +98,111 @@ useEffect(() => {
     return () => clearInterval(timer);
 }, [totalSlides, isPaused]);
 
+// แสดง Pop-up โปรโมชั่นอัตโนมัติเมื่อเข้าหน้าแรกครั้งแรกของ Session
+useEffect(() => {
+    const hasSeenPromo = sessionStorage.getItem("kwolf_seen_promo_popup");
+    if (!hasSeenPromo) {
+    const timer = setTimeout(() => {
+        setShowPromoPopup(true);
+    }, 450);
+    return () => clearTimeout(timer);
+    }
+}, []);
+
+const handleClosePopup = () => {
+    setShowPromoPopup(false);
+    sessionStorage.setItem("kwolf_seen_promo_popup", "true");
+};
+
 return (
     <div className="w-full overflow-x-hidden">
+    {/* =========================================================
+        0. PROMOTION POP-UP MODAL
+    ========================================================= */}
+    {showPromoPopup && (
+        <div
+        onClick={handleClosePopup}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs animate-fade-in"
+        >
+        <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md overflow-hidden border border-brand-sand/30 bg-brand-cream shadow-2xl"
+        >
+            {/* ปุ่มกากบาทปิด Pop-up มุมขวาบน */}
+            <button
+            type="button"
+            onClick={handleClosePopup}
+            aria-label="ปิดหน้าต่างโปรโมชั่น"
+            className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-brand-dark/80 text-brand-cream transition-colors hover:bg-brand-accent cursor-pointer"
+            >
+            <X className="h-4 w-4" />
+            </button>
+
+            {/* แท็บสลับดูรูปโปรโมชั่น 2 รูป */}
+            <div className="flex border-b border-brand-sand bg-brand-dark text-[11px] font-medium tracking-[0.15em] uppercase">
+            <button
+                type="button"
+                onClick={() => setPopupSlide(0)}
+                className={`flex-1 py-2.5 text-center transition-colors cursor-pointer ${
+                popupSlide === 0
+                    ? "bg-brand-accent text-brand-cream"
+                    : "text-brand-sand/75 hover:text-brand-cream"
+                }`}
+            >
+                ราคาพิเศษสั่งยกแก๊ง
+            </button>
+            <button
+                type="button"
+                onClick={() => setPopupSlide(1)}
+                className={`flex-1 py-2.5 text-center transition-colors cursor-pointer ${
+                popupSlide === 1
+                    ? "bg-brand-accent text-brand-cream"
+                    : "text-brand-sand/75 hover:text-brand-cream"
+                }`}
+            >
+                รอบพรีออเดอร์
+            </button>
+            </div>
+
+            {/* รูปภาพโปรโมชั่น */}
+            <div className="max-h-[65vh] overflow-y-auto bg-white">
+            <img
+                src={POPUP_IMAGES[popupSlide].src}
+                alt={POPUP_IMAGES[popupSlide].alt}
+                className="block h-auto w-full"
+            />
+            </div>
+
+            {/* แถบปุ่มด้านล่าง */}
+            <div className="flex items-center justify-between gap-3 border-t border-brand-sand bg-brand-cream px-4 py-3">
+            <button
+                type="button"
+                onClick={() => {
+                handleClosePopup();
+                onNavigate("size");
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-dark underline underline-offset-4 hover:text-brand-accent cursor-pointer"
+            >
+                <Tag className="h-3.5 w-3.5 text-brand-accent" />
+                <span>ดูรายละเอียดไซส์ &amp; ราคา</span>
+            </button>
+
+            <button
+                type="button"
+                onClick={() => {
+                handleClosePopup();
+                onNavigate("order");
+                }}
+                className="inline-flex items-center gap-2 bg-brand-dark px-5 py-2.5 text-xs font-semibold tracking-[0.15em] text-brand-cream uppercase transition-colors hover:bg-brand-accent cursor-pointer"
+            >
+                <span>สั่งซื้อเลย</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+            </div>
+        </div>
+        </div>
+    )}
+
     {/* =========================================================
         1. FULL-BLEED SPLIT-SCREEN LUXURY HERO SECTION
     ========================================================= */}
@@ -136,7 +250,7 @@ return (
                 ฿{SHIRT_PRICE}
                 </span>
                 <span className="text-xs tracking-wider text-brand-sand/80 uppercase">
-                THB / PIECE • FREE NAME & NUMBER PRINT
+                THB / PIECE • FREE NAME &amp; NUMBER PRINT
                 </span>
             </div>
 
@@ -269,7 +383,7 @@ return (
             </span>
             </div>
             <h2 className="mt-3 text-lg font-semibold text-brand-dark">
-            สกรีนชื่อ & หมายเลขฟรี
+            สกรีนชื่อ &amp; หมายเลขฟรี
             </h2>
             <p className="mt-2 text-sm leading-relaxed font-light text-brand-dark/80">
             กำหนดชื่อด้านหลัง (แนะนำ 8–10 ตัวอักษร) และตัวเลขสูงสุด 3 หลักได้ตามต้องการโดยไม่มีค่าใช้จ่ายเพิ่มเติม
@@ -390,7 +504,7 @@ return (
             {/* ตารางไซส์ */}
             <ScrollReveal delay={0} className="lg:col-span-7">
             <p className="text-xs font-semibold tracking-[0.25em] text-brand-accent uppercase">
-                MEASUREMENTS & PRICING
+                MEASUREMENTS &amp; PRICING
             </p>
             <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-brand-dark sm:text-3xl">
                 ตารางขนาดเสื้อ (XS – 10XL)
@@ -458,7 +572,7 @@ return (
                     ORDER GUIDELINES
                 </p>
                 <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-brand-dark sm:text-3xl">
-                    เงื่อนไขการสกรีน & การรับสินค้า
+                    เงื่อนไขการสกรีน &amp; การรับสินค้า
                 </h2>
                 </div>
 
