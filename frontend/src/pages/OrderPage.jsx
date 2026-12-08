@@ -45,6 +45,8 @@ const CHECKOUT_STEPS = [
 export default function OrderPage({ onNavigate }) {
 // สถานะ Step ปัจจุบัน (1 | 2 | 3)
 const [step, setStep] = useState(1);
+const [submitProgress, setSubmitProgress] = useState(0);
+const [submitStageText, setSubmitStageText] = useState("");
 
 // 1. สถานะตัวเลือกเสื้อปัจจุบัน
 const [selectedStyleId, setSelectedStyleId] = useState(SHIRT_STYLES[0].id);
@@ -347,7 +349,7 @@ const handleCopyAccount = () => {
     setTimeout(() => setCopiedAccount(false), 2000);
 };
 
-// ส่งคำสั่งซื้อไปยัง Backend (/api/orders)
+// ส่งคำสั่งซื้อไปยัง Backend (/api/orders) พร้อม Progress Bar บอกสถานะ
 const handleSubmitOrder = async (e) => {
     e.preventDefault();
     setSubmitError("");
@@ -381,6 +383,28 @@ const handleSubmitOrder = async (e) => {
     formData.append("slip_file", slipFile);
 
     setSubmitting(true);
+    setSubmitProgress(12);
+    setSubmitStageText("กำลังอัปโหลดรูปสลิปการโอนเงิน...");
+
+    // จำลองความคืบหน้าแต่ละขั้นตอนระหว่างรอ Backend ประมวลผล (สูงสุด 94%)
+    const progressTimer = setInterval(() => {
+    setSubmitProgress((prev) => {
+        if (prev < 35) {
+        setSubmitStageText("กำลังอัปโหลดรูปสลิปการโอนเงิน...");
+        return prev + 6;
+        }
+        if (prev < 72) {
+        setSubmitStageText("กำลังตรวจสอบ QR Code และยอดเงินบนสลิป...");
+        return prev + 4;
+        }
+        if (prev < 94) {
+        setSubmitStageText("กำลังบันทึกคำสั่งซื้อและออกใบเสร็จ...");
+        return prev + 1.5;
+        }
+        return prev;
+    });
+    }, 500);
+
     try {
     const response = await fetch(`${API_BASE_URL}/api/orders`, {
         method: "POST",
@@ -392,14 +416,25 @@ const handleSubmitOrder = async (e) => {
         throw new Error(data.detail || "เกิดข้อผิดพลาดในการบันทึกคำสั่งซื้อ");
     }
 
-    setReceiptData(data);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    clearInterval(progressTimer);
+    setSubmitProgress(100);
+    setSubmitStageText("ตรวจสอบสำเร็จ! กำลังเปิดใบเสร็จ...");
+
+    // หน่วง 350ms ให้ผู้ใช้เห็นแถบเต็ม 100% ก่อนสลับไปหน้า E-Receipt
+    setTimeout(() => {
+        setReceiptData(data);
+        setSubmitting(false);
+        setSubmitProgress(0);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }, 350);
     } catch (err) {
+    clearInterval(progressTimer);
+    setSubmitting(false);
+    setSubmitProgress(0);
+    setSubmitStageText("");
     setSubmitError(
         err.message || "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง"
     );
-    } finally {
-    setSubmitting(false);
     }
 };
 
@@ -1308,6 +1343,32 @@ return (
                 <div className="flex items-start gap-2 border border-red-300 bg-red-50 p-3.5 text-xs text-red-700">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>{submitError}</p>
+                </div>
+            )}
+
+            {submitting && (
+                <div className="space-y-2.5 border border-brand-sand bg-brand-cream/70 p-4">
+                <div className="flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-2 font-semibold text-brand-dark">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-accent" />
+                    {submitStageText}
+                    </span>
+                    <span className="font-mono font-bold text-brand-accent">
+                    {Math.round(submitProgress)}%
+                    </span>
+                </div>
+
+                {/* แถบ Progress Bar */}
+                <div className="h-2 w-full overflow-hidden bg-brand-sand/70">
+                    <div
+                    className="h-full bg-brand-accent transition-all duration-500 ease-out"
+                    style={{ width: `${Math.min(100, Math.round(submitProgress))}%` }}
+                    />
+                </div>
+
+                <p className="text-[11px] text-brand-dark/65">
+                    กรุณาอย่าปิดหรือรีเฟรชหน้าจอนี้ ระบบกำลังตรวจสอบสลิปอัตโนมัติ
+                </p>
                 </div>
             )}
 
