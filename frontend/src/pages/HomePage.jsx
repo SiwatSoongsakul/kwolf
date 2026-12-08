@@ -338,11 +338,11 @@ return (
             {SHIRT_STYLES.map((style, index) => (
             <ScrollReveal key={style.id} delay={index * 160}>
                 <div className="group flex flex-col">
-                <div className="relative aspect-square w-full overflow-hidden bg-brand-sand/25">
+                <div className="relative w-full overflow-hidden bg-brand-sand/25">
                     <img
                     src={style.images[0]}
                     alt={style.name}
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                    className="block h-auto w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                     />
 
                     {/* ป้ายลำดับ 01, 02, 03 มุมซ้ายบน */}
