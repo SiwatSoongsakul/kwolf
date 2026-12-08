@@ -385,7 +385,7 @@ const handleCopyAccount = () => {
     setTimeout(() => setCopiedAccount(false), 2000);
 };
 
-// ส่งคำสั่งซื้อไปยัง Backend (/api/orders) พร้อม Progress Bar บอกสถานะ
+// ส่งคำสั่งซื้อไปยัง Backend (/api/orders)
 const handleSubmitOrder = async (e) => {
     e.preventDefault();
     setSubmitError("");
@@ -419,26 +419,22 @@ const handleSubmitOrder = async (e) => {
     formData.append("slip_file", slipFile);
 
     setSubmitting(true);
-    setSubmitProgress(12);
+    setSubmitProgress(15);
     setSubmitStageText("กำลังอัปโหลดรูปสลิปการโอนเงิน...");
 
     const progressTimer = setInterval(() => {
     setSubmitProgress((prev) => {
-        if (prev < 35) {
+        if (prev < 55) {
         setSubmitStageText("กำลังอัปโหลดรูปสลิปการโอนเงิน...");
-        return prev + 6;
+        return prev + 8;
         }
-        if (prev < 72) {
-        setSubmitStageText("กำลังตรวจสอบ QR Code และยอดเงินบนสลิป...");
-        return prev + 4;
-        }
-        if (prev < 94) {
+        if (prev < 92) {
         setSubmitStageText("กำลังบันทึกคำสั่งซื้อและออกใบเสร็จ...");
-        return prev + 1.5;
+        return prev + 4;
         }
         return prev;
     });
-    }, 500);
+    }, 450);
 
     try {
     const response = await fetch(`${API_BASE_URL}/api/orders`, {
@@ -453,7 +449,7 @@ const handleSubmitOrder = async (e) => {
 
     clearInterval(progressTimer);
     setSubmitProgress(100);
-    setSubmitStageText("ตรวจสอบสำเร็จ! กำลังเปิดใบเสร็จ...");
+    setSubmitStageText("บันทึกคำสั่งซื้อสำเร็จ! กำลังเปิดใบเสร็จ...");
 
     setTimeout(() => {
         setReceiptData(data);
@@ -523,13 +519,13 @@ if (receiptData) {
             <CheckCircle2 className="h-8 w-8" />
             </div>
             <p className="mt-4 text-xs font-semibold tracking-[0.25em] text-brand-accent uppercase">
-            PAYMENT VERIFIED • E-RECEIPT
+            ORDER CONFIRMED • E-RECEIPT
             </p>
             <h1 className="mt-2 text-2xl font-bold text-brand-dark sm:text-3xl">
-            ยืนยันคำสั่งซื้อสำเร็จ
+            บันทึกคำสั่งซื้อสำเร็จ
             </h1>
             <p className="mt-1 text-sm text-brand-dark/75">
-            ระบบตรวจสอบสลิปและบันทึกออเดอร์ของคุณเรียบร้อยแล้ว
+            ระบบบันทึกออเดอร์และหลักฐานการโอนเงินของคุณเรียบร้อยแล้ว
             กรุณาบันทึกใบเสร็จนี้ไว้เป็นหลักฐาน
             </p>
         </div>
@@ -1309,14 +1305,6 @@ return (
                         className="h-52 w-52 object-contain"
                     />
                     </div>
-                    <a
-                    href={qrDataUrl}
-                    download={`KWOLF-QR-${totalPrice}THB.png`}
-                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-brand-accent hover:underline"
-                    >
-                    <Download className="h-3.5 w-3.5" />
-                    บันทึกรูป QR Code ลงเครื่อง
-                    </a>
                 </div>
                 )}
 
@@ -1374,7 +1362,7 @@ return (
                         คลิกเพื่อเลือกรูปสลิปจากเครื่อง
                     </span>
                     <span className="mt-0.5 text-[11px] text-brand-dark/60">
-                        รองรับไฟล์ JPG, PNG (ห้ามครอป QR ด้านล่างสลิป)
+                        รองรับไฟล์ JPG, PNG
                     </span>
                     </>
                 )}
@@ -1417,7 +1405,7 @@ return (
                 </div>
 
                 <p className="text-[11px] text-brand-dark/65">
-                    กรุณาอย่าปิดหรือรีเฟรชหน้าจอนี้ ระบบกำลังตรวจสอบสลิปอัตโนมัติ
+                    กรุณาอย่าปิดหรือรีเฟรชหน้าจอนี้ ระบบกำลังบันทึกคำสั่งซื้อของคุณ
                 </p>
                 </div>
             )}
@@ -1444,7 +1432,7 @@ return (
                 {submitting ? (
                     <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    กำลังตรวจสอบสลิปและบันทึกข้อมูล...
+                    กำลังบันทึกคำสั่งซื้อ...
                     </>
                 ) : (
                     <span>
